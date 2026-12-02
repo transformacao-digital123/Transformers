@@ -263,24 +263,28 @@ def interpretar_manopla(texto):
 def interpretar_filme_pol(texto):
 
 # 30 MIC - 1 POL - 5 CM - 320 GR (0,300 G DE FILME + 0,20 G DE TUBETE)
+# FILME PRETO - 1 POL - 10 CM - 540G (500 G DE FILME + 40 G)
 
     partes = texto.split("(")
 
     parte_padrao = partes[0].split("-",1)[1].strip()
 
-    filme = partes[0].split("MIC")[0].replace("FILME_", "").strip()
+    filme = partes[0].split("-", 1)[0].strip()
+
+    if filme.endswith("MIC"):
+        filme = filme.replace("MIC", "").strip()
 
     pesos = partes[1].split("+")
 
     for peso in pesos:
         if len(pesos) > 1:
             if "G DE FILME" in peso:
-                peso_filme = pesos[0].replace("G DE FILME", "").strip()
+                peso_filme = pesos[0].replace("KG DE FILME", "").replace("G DE FILME", "").strip()
         else:
             peso_filme = pesos[0].replace(")", "").strip()
 
     if len(pesos) > 1:
-        peso_tubete = pesos[1].replace("G DE TUBETE)", "").replace("G)", "").strip()
+        peso_tubete = pesos[1].replace("KG)", "").replace("G)", "").replace("KG DE TUBETE)", "").replace("G DE TUBETE)", "").replace("G)", "").strip()
     else:
         peso_tubete = ""
 
@@ -418,23 +422,28 @@ def interpretar_filme_ou_pre(texto):
 
     texto = texto.upper().strip()
 
-    partes = texto.split("-")
+    if "-" in texto:
+        partes = texto.split("-")
+    else:
+        partes = texto.split("(")
 
     filme = partes[0].strip()
 
-    pesos = partes[1].replace("(", "").split("+").strip()
+    pesos = partes[1].replace("(", "").strip().split("+")
 
-    esquerda = partes[0].strip()
-    direita = partes[1].strip() if len(pesos) > 1 else ""
+    esquerda = pesos[0].strip()
+    direita = pesos[1].strip() if len(pesos) > 1 else ""
 
-    for peso in pesos:
-        if len(pesos) > 1:
-            if "KG DE FILME" in peso:
-                peso_filme = esquerda.replace("KG DE FILME", "").strip()
-        else:
-            peso_filme = esquerda.replace(")", "").strip()
+    peso_filme = ""
+    peso_tubete = ""
 
-    peso_tubete = direita.replace("KG DE TUBETE)", "").strip()
+    if len(pesos) > 1:
+        if "KG DE FILME" in esquerda:
+            peso_filme = esquerda.replace("KG DE FILME", "").strip()
+            peso_tubete = direita.replace("KG DE TUBETE)", "").strip()
+    else:
+        peso_filme = esquerda.replace(")", "").strip()
+        peso_tubete = ""
 
     padrao = f"{peso_filme} + {peso_tubete}"
 

@@ -1,6 +1,12 @@
+from uuid import uuid4
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
 from models.periodos_producao import PeriodoProducao
 from models.grupos_producao import GrupoProducao
 from models.ordens_producao import OrdemProducao
+from models.links_utilizados import LinkUtilizado
+from servicos.validacao.exceptions import (OdpDuplicadaError, CampoObrigatorioNaoEncontradoError)
 
 from extensions import db
 
@@ -20,7 +26,7 @@ def agrupar_por_grupo_producao(ordens):
             ordem["maquina"]
         )
 
-# Se for a 1º da chave aqui, ela ainda não terá um grupo que a represente então aqui sertá criada uma lista vazia a ele
+# Se for a 1º da chave aqui, ela ainda não terá um grupo que a represente então aqui será criada uma lista vazia a ele
         if chave not in grupos:
             grupos[chave] = []
 
@@ -51,7 +57,7 @@ def obter_ou_criar_periodo(data, turno):
 # Adiciona o objeto ao SQL
         db.session.add(periodo)
 
-# Aqui é preenchido valores que não foram informados, no caso, o flush aqui é responsável por o periodo ter o ID preenchido
+# Aqui ele é responsável por enviar as operações pendentes ao banco de dados, sem fazer commit, tornando possível que o PostgreSQL crie uma ID período
         db.session.flush()
 
     return periodo
@@ -77,12 +83,14 @@ def obter_ou_criar_grupo(periodo, operador, maquina):
 
     return grupo
 
-def obter_ou_criar_odp(ordem, grupo, chave_origem):
+def obter_ou_criar_odp(ordem, grupo,  link):
 
-# Devemos fazer a busca exclusivamente pela chave_origem, pois ela define cada linha de pedido, se ela não existir pula pro próximo bloco que então a cria para aquele pedido
-# É bom destacar que o motivo de haver essa variável aqui é que, apesar de não ter como chave_origem se repetir porque cada uma é única, caso venha acontecer posteriormente algum acréscimo de odp na planilha, ele identificará os que já foram constatados e obterá seu valor que já havia sido preenchido e então fará isso até encontrar as novas OdP, que esses sim pularão ao bloco seguinte por retornarem None
+# Devemos fazer a busca exclusivamente pelo link, grupo e OdP, pois eles definem cada linha de pedido, se ela não existir pula pro próximo bloco que então a cria para aquele pedido
+# É bom destacar que o motivo de haver essa variável aqui é que, apesar de não ter como link, grupo e OdP se repetir porque cada uma é única, caso venha acontecer posteriormente algum acréscimo de odp na planilha, ele identificará os que já foram constatados e obterá seu valor que já havia sido preenchido e então fará isso até encontrar as novas OdP, que esses sim pularão ao bloco seguinte por retornarem None
     odp = OrdemProducao.query.filter_by(
-        chave_origem = chave_origem
+        link_utilizado_id = link.id,
+        grupo_id = grupo.id,
+        odp = ordem["odp"]
     ).first()
 
     if odp is None:
@@ -96,10 +104,129 @@ def obter_ou_criar_odp(ordem, grupo, chave_origem):
             observacoes = ordem.get("observacao"), # Aqui ficou observacoes por causa que é assim que está no banco de dados e o .get() está aí pois, já que observacao é uma valor que pode vir vazio, caso venha vazio, ao invés de dar erro como os outros, apenas virá como null
             identificador = ordem["identificador"],
             grupo_id = grupo.id,
-            chave_origem = chave_origem
+            link_utilizado_id = link.id,
+            chave_origem = str(uuid4())
         )
 
         db.session.add(odp)
         db.session.flush()
 
     return odp
+
+def obter_ou_criar_link(link):
+
+    registro = LinkUtilizado.query.filter_by(link = link).first()
+
+    if registro is None:
+        registro = LinkUtilizado(link = link)
+
+        db.session.add(registro)
+        db.session.flush()
+
+    return registro
+
+# Validação responsável por garantir que não aja duplicidade de ocorrências de ordens de produção
+def validar_ordens(ordens):
+
+# Aqui o set() é usado pra criar um conjunto vazio, guardando as combinações encontradas
+    combinacoes = set()
+
+# Aqui definimos um dicionário com os campos obrigatórios que devem ser preenchidos na planilha, caso algum deles não seja preenchido, será emitido um alerta de erro
+    campos_obrigatorios = {
+        "data": "Data",
+        "turno": "Turno",
+        "operador": "Operador",
+        "maquina": "Máquina",
+        "numero_pedido": "Número do pedido",
+        "odp": "OdP",
+        "cliente": "Cliente",
+        "padrao": "Padrão",
+        "filme": "Filme",
+        "origem": "origem"
+    }
+
+# Inicia um laço de repetição em que analisa as ocorrências em cada linha e é recebido o índice, que se inicia em 1, e ordem, que é o dicionário com os valores de cada campo da planilha
+
+    for indice, ordem in enumerate(ordens, start = 1):
+
+# Percorreo dicionário campos_obrigatorios, com o métoddo .items() acessando simultaneamente a chave e o valor de cada elemento, ex: campo = "data" e nome_campo = "Data", e assim por diante, para cada campo obrigatório, verificando se o valor correspondente está presente na ordem, caso não esteja, é levantada uma exceção com a mensagem de erro apropriada
+
+        for campo, nome_campo in campos_obrigatorios.items():
+
+# Aqui o .get() pega a chave do elemento que for requisitado da chave campo, e caso não haja valor, ele retornará None, que é o que queremos, pois caso seja None ou uma string vazia, será emitido um alerta de erro
+            valor = ordem.get(campo)
+
+# A mensagem será exibida se o valor for vazio ou se isinstance(valor, str) vefificar que valor é uma string e valor.strip() remover os espaços em branco do início e do fim da string, ou seja, será considerado erro se aqui for um campo que não contenha valor, somente um espaço vazio assim " " ou ""
+            if valor is None or (isinstance(valor, str) and not valor.strip()):
+                raise CampoObrigatorioNaoEncontradoError(f"{nome_campo} não foi informado na ordem {indice} da planilha")
+
+        if type(ordem["data"]) is not date:
+            raise CampoObrigatorioNaoEncontradoError(f"A data da ordem {indice} da planilha está em um formato inválido")
+
+        peso = ordem.get("peso_tubete")
+
+# Aqui peso_tubete pode ser vazio também, então aqui é feito a verificação se está vazio, se o valor não for nem vazaio nem um número ele dará erro
+        if peso not in (None, ""):
+            try:
+                peso = Decimal(str(peso).replace(",", "."))
+
+# InvalidOperation é uma exceção que ocorre quando uma operação decimal não é válida, como tentar converter uma string que não representa um número em um objeto Decimal. Nesse caso, se o peso do tubete não for numérico, será levantada uma exceção CampoObrigatorioNaoEncontradoError com uma mensagem de erro apropriada
+            except InvalidOperation:
+                raise CampoObrigatorioNaoEncontradoError(f"O peso do tubete da ordem {indice} da planilha não é numérico")
+
+            if not peso.is_finite() or peso <= 0:
+                raise CampoObrigatorioNaoEncontradoError(f"O peso do tubete da ordem {indice} da planilha deve ser um número positivo")
+
+# O normalize elimina zeros decimais desnecessários, as_tuple acessa a representação interna do número, e exponent verifica a posição, no caso quantas casas ele tem após a vírgula, se tiver mais de 2 ele emite um erro
+            if peso.normalize().as_tuple().exponent < -2:
+                raise CampoObrigatorioNaoEncontradoError(f"O peso do tubete da ordem {indice} da planilha deve ter no máximo 2 casas decimais após a vírgula")
+
+# Aqui criamos uma tupla, ou seja, dados semelhantes a lista só que não podem ser alterados
+        chave = (
+            ordem["data"],
+            ordem["turno"],
+            ordem["operador"],
+            ordem["maquina"],
+            ordem["odp"]
+        )
+
+# Verifica se aquela combinação já ocorreu, se já é emitido um alerta de erro
+        if chave in combinacoes:
+
+            raise OdpDuplicadaError(f"A OdP {ordem['odp']} está duplicada na linha {indice} da planilha, verifique se não há duplicidade de OdP")
+
+        combinacoes.add(chave)
+
+def persistir_programacao(ordens, link_origem):
+
+    validar_ordens(ordens)
+
+    try:
+
+        link = obter_ou_criar_link(link_origem)
+
+        grupos = agrupar_por_grupo_producao(ordens)
+
+        for chave, ordens_grupo in grupos.items():
+
+            data = chave[0]
+            turno = chave[1]
+            operador = chave[2]
+            maquina = chave[3]
+
+            periodo = obter_ou_criar_periodo(data, turno)
+
+            grupo = obter_ou_criar_grupo(periodo, operador, maquina)
+
+            for ordem in ordens_grupo:
+
+                odp = obter_ou_criar_odp(ordem, grupo, link)
+
+        db.session.commit()
+
+    except Exception:
+
+# Aqui o rollback desfaz as alterações que ainda não forem confirmadas naquela transação
+        db.session.rollback()
+
+        raise

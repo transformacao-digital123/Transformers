@@ -20,7 +20,7 @@ class OrdemProducao(db.Model):
 
     filme = db.Column(db.String(40), nullable = False)
 
-    peso_tubete = db.Column(db.Numeric(10,2), nullable = False)
+    peso_tubete = db.Column(db.Numeric(10,2), nullable = True)
 
     observacoes = db.Column(db.Text, nullable = True)
 
@@ -34,6 +34,10 @@ class OrdemProducao(db.Model):
     grupo_id = db.Column(db.Integer, db.ForeignKey("grupos_producao.id"), nullable = False)
 
     grupo = db.relationship("GrupoProducao", back_populates = "ordens")
+
+    link_utilizado_id = db.Column(db.Integer, db.ForeignKey("links_utilizados.id"), nullable = False)
+
+    link_utilizado = db.relationship("LinkUtilizado", back_populates = "ordens")
 
 # Aqui a relaçã é de 1:N pois um pallet faz referência a uma única odp, já uma odp pode possui vários pallets
     pallet = db.relationship("Pallet", back_populates = "ordem")

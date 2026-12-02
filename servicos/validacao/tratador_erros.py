@@ -13,7 +13,7 @@ from servicos.validacao.exceptions import (
     NenhumaOdpNovaError,
     NenhumArquivoEncontradoError,
     ArquivoInvalidoError,
-    NaoAcrescentarOdpEmArquivoPdfError
+    NaoAcrescentarOdpEmArquivoPdfError,
 )
 
 MENSAGENS = {
@@ -60,7 +60,7 @@ MENSAGENS = {
     "O arquivo enviado não corresponde as diretrizes requeridas",
 
     NaoAcrescentarOdpEmArquivoPdfError:
-    "Não é possível acrescentar OdP em conversões por PDF"
+    "Não é possível acrescentar OdP em conversões por PDF",
 }
 
 def tratar_erro(erro):

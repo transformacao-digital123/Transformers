@@ -13,9 +13,6 @@ class PadraoNaoEncontradoerror(Exception):
 class FilmeNaoEncontradoerror(Exception):
     pass
 
-class ArquivoInvalidoerror(Exception):
-    pass
-
 class NenhumArquivoSelecionadoError(Exception):
     pass
 
@@ -47,4 +44,10 @@ class ArquivoInvalidoError(Exception):
     pass
 
 class NaoAcrescentarOdpEmArquivoPdfError(Exception):
+    pass
+
+class OdpDuplicadaError(Exception):
+    pass
+
+class CampoObrigatorioNaoEncontradoError(Exception):
     pass

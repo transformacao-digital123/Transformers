@@ -15,7 +15,7 @@ class Despacho(db.Model):
 
     status = db.Column(db.String(20), default = "despachado", nullable = False)
 
-    perfil_id = db.Column(db.Integer, db.ForeignKey("perfis_operacionais.id"), nullable = False)
+    perfil_id = db.Column(db.Integer, db.ForeignKey("perfis_operacionais.id"), nullable = True)
 
 # Aqui o relacionamento é de 1:N em que um pallet pode pouir mais de um despacho, no caso de cancelar e depachar de novo, por exemplo, já o despacho pertence a um único pallet
     pallet = db.relationship("Pallet", back_populates = "despacho")

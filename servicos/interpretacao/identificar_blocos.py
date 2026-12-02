@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import datetime
 
 def identificar_blocos(aba):
 
@@ -86,11 +87,19 @@ def identificar_blocos(aba):
         if estado == "lendo_ordens":
 
             data = linha[colunas["DATA"]].value
+
+# Aqui verifica se o valor é um objeto datetime, se for, ele transforma o valor em apenas data eliminando a hora, caso contrário ele se manterá como estava
+            if isinstance(data, datetime):
+                 data = data.date()
+
             numero_pedido = linha[colunas["PEDIDO"]].value      
 
             if (data is not None and numero_pedido is not None):
 
                 dados = {}
+
+# Aqui é guardado o valor real da linha no Excel
+                dados["_linha_planilha"] = linha[0].row
 
 # O .items serve para organizar o dicionário em chave e valor
                 for chave_programa,chave_planilha in MAPEAMENTO.items():
@@ -114,6 +123,9 @@ def identificar_blocos(aba):
                 if valores[0].startswith("OBS: "):
                     ordens[-1]["observacao"] = valores[0].replace("OBS: ","")
     print("3 - ORDENS INTERPRETADAS:", len(ordens))
+
+    print("Turnos:", {ordem["turno"] for ordem in ordens})
+    print("Origens:", {ordem["origem"] for ordem in ordens})
 
     return ordens
 
