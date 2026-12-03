@@ -30,7 +30,7 @@ from servicos.rastreabilidade.consultar_rastreabilidade import consultar_rastrea
 from servicos.rastreabilidade.atualizar_rastreabilidade import atualizar_rastreabilidade
 from servicos.rastreabilidade.rastreabilidade import localizar_por_identificador
 from servicos.validacao.exceptions import RastreabilidadeNaoEncontradaError
-from servicos.rastreabilidade.despacho import preencher_despacho
+from servicos.rastreabilidade.despacho import (preencher_despacho, buscar_pallet_no_banco)
 from servicos.entradas.armazenamento import pasta_arquivos
 from config import Config # Carrega as configurações do config.py
 from extensions import db,migrate

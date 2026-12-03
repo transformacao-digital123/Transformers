@@ -1,6 +1,27 @@
 from openpyxl import load_workbook
+from sqlalchemy.exc import IntegrityError
 
 from servicos.conversao.data import agora
+from models import OrdemProducao, Pallet, Despacho
+from extensions import db
+
+def buscar_pallet_no_banco(identificador, numero_pallet):
+
+# Aqui é feito a coleta de todos os identificadores requisitados
+    ordens = OrdemProducao.query.filter_by(identificador = identificador).all()
+
+# Se a quantidade de identificadores na lista ordens for zero não retornará nada
+    if len(ordens) == 0:
+        return None
+
+# Verifica se há mais de 1 ordem com o mesmo identificador, se houver, lança um erro
+    if len(ordens) > 1:
+        raise ValueError("Identificador associado a mais de 1 ordem de producção")
+
+# Se houver 1 odem na lista, então será feito a busca do pallet com base no id da ordem e no número do pallet
+    pallet = Pallet.query.filter_by(ordem_id = ordens[0].id, numero_pallet = int(numero_pallet)).first()
+
+    return pallet
 
 def preencher_despacho(caminho_arquivo, nome_aba, linha,cancelar = False):
 

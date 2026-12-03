@@ -13,6 +13,8 @@ class Despacho(db.Model):
 
     data = db.Column(db.DateTime(timezone = True), default = agora, nullable = False)
 
+    cancelado_em = db.Column(db.DateTime(timezone = True),nullable = True)
+
     status = db.Column(db.String(20), default = "despachado", nullable = False)
 
     perfil_id = db.Column(db.Integer, db.ForeignKey("perfis_operacionais.id"), nullable = True)

@@ -18,3 +18,7 @@ class GrupoProducao(db.Model):
 
 # Aqui o relacionamento é de N:1 em que um grupo pode possui várias ocorrências, mas 1 ocorrência (Identificador do QRcode) só pertence a um grupo
     ordens = db.relationship("OrdemProducao", back_populates = "grupo")
+
+    __table_args__ = (
+        db.UniqueConstraint("periodo_id", "operador", "maquina", name = "uq_grupo_periodo_operador_maquina"),
+    )

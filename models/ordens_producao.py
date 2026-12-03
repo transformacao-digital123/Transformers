@@ -14,8 +14,6 @@ class OrdemProducao(db.Model):
 
     cliente = db.Column(db.String(255), nullable = False)
 
-    origem = db.Column(db.String(60), nullable = True)
-
     padrao = db.Column(db.String(60), nullable = False)
 
     filme = db.Column(db.String(40), nullable = False)
@@ -35,7 +33,7 @@ class OrdemProducao(db.Model):
 
     grupo = db.relationship("GrupoProducao", back_populates = "ordens")
 
-    link_utilizado_id = db.Column(db.Integer, db.ForeignKey("links_utilizados.id"), nullable = False)
+    link_utilizado_id = db.Column(db.Integer, db.ForeignKey("links_utilizados.id", name = "fk_ordens_producao_link_utilizado"), nullable = False)
 
     link_utilizado = db.relationship("LinkUtilizado", back_populates = "ordens")
 
@@ -44,3 +42,4 @@ class OrdemProducao(db.Model):
 
     historico = db.relationship("HistoricoProducao", back_populates = "ordem")
 
+    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "odp", name = "uq_ordem_link_grupo_odp"),)
