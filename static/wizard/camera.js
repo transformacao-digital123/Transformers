@@ -151,20 +151,25 @@ function atualizarRastreabilidade(){
     })
 
     .then(function(resposta){
-        return resposta.json();
+        return resposta.json().then(function(resultado){
+
+// O ! inverte a resposta, ou seja, quando estiver errado por não ter tido uma respoata de 200 a 299 do HTTP irá exibir a mensagem de erro
+            if (!resposta.ok) {
+                throw new Error(
+                    resultado.Erro || "Erro ao atualizar os dados"
+                );
+            }
+            return resultado
+        });
     })
 
-    .then(function(dados){
+// Só chega aqui se o servidor retornou sucesso (200 - 299)
+    .then(function(resultado){
 
-        console.log("Resposta atualização:", dados);
-
-        if(dados.Erro){
-            document.getElementById("resultado").textContent = dados.Erro;
-            return;
-        }
+        console.log("Resposta atualização:", resultado);
 
         document.getElementById("resultado").textContent =
-            "Atualização efetuada com sucesso";
+            resultado.message || "Atualização efetuada com sucesso";
     })
 
     .catch(function(erro){
@@ -172,7 +177,7 @@ function atualizarRastreabilidade(){
         console.error("Erro ao atualizar:", erro);
 
         document.getElementById("resultado").textContent =
-            "Erro ao atualizar os dados";
+            erro.message;
     });
 }
 

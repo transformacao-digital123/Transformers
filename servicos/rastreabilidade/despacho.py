@@ -23,7 +23,99 @@ def buscar_pallet_no_banco(identificador, numero_pallet):
 
     return pallet
 
-def preencher_despacho(caminho_arquivo, nome_aba, linha,cancelar = False):
+
+def  registrar_ou_cancelar_despacho(identificador, numero_pallet, cancelar = False):
+
+# Localiza o pallet no banco
+    pallet = buscar_pallet_no_banco(identificador, numero_pallet)
+
+    if pallet is None:
+        return {
+            "sucesso": False,
+            "motivo": "pallet_nao_encontrado"
+        }
+
+# Verifica se o pallet possui pesagem
+    if pallet.pesagem is None:
+        return {
+            "sucesso": False,
+            "motivo": "pesagem_nao_encontrada"
+        }
+
+# Procura por um despacho ativo pra esse pallet
+    despacho = Despacho.query.filter_by(
+        pallet_id = pallet.id,
+        status = "despachado").first()
+
+# Se precisar cancelar o despacho
+    if cancelar:
+
+        if despacho is None:
+            return {
+                "sucesso": False,
+                "motivo": "despacho_nao_encontrado"
+            }
+
+        despacho.status = "cancelado"
+        despacho.cancelado_em = agora()
+
+        try:
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+            raise
+
+        return {
+            "sucesso": True,
+            "cancelado": True,
+            "pallet_id": pallet.id
+        }
+
+# Se já existe um despacho ativo essa condição serve pra não ser criado outro
+    if despacho is not None:
+
+        return {
+            "sucesso": True,
+            "ja_despachado": True,
+            "despacho_id": despacho.id,
+            "pallet_id": pallet.id,
+            "hora_despacho": despacho.data.strftime("%H:%M:%S")
+        }
+
+# Caso realmente não tenha nada é criado um novo despacho
+    novo_despacho = Despacho(
+        pallet_id = pallet.id,
+        data = agora(),
+        status = "despachado"
+    )
+
+    db.session.add(novo_despacho)
+
+    try:
+        db.session.commit()
+
+    except IntegrityError:
+        db.session.rollback()
+
+        return {
+            "sucesso": False,
+            "motivo": "despacho_duplicado"
+        }
+
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return {
+        "sucesso": True,
+        "novo":True,
+        "despacho_id": novo_despacho.id,
+        "pallet_id": pallet.id,
+        "hora_despacho": novo_despacho.data.strftime("%H:%M:%S")
+    }
+
+def preencher_despacho(caminho_arquivo, nome_aba, linha,cancelar = False, hora_despacho = None):
 
     planilha = load_workbook(caminho_arquivo)
 
@@ -31,35 +123,22 @@ def preencher_despacho(caminho_arquivo, nome_aba, linha,cancelar = False):
 
         aba = planilha[nome_aba]
         celula = aba[f"E{linha}"]
-        despacho_anterior = celula.value
 
         if cancelar:
-            if despacho_anterior:
-                celula.value = None
-
-                planilha.save(caminho_arquivo)
-
-                return {
-                    "novo": False,
-                    "hora_despacho": "",
-                    "cancelar": True,
-                    "cancelado": True
-                }
-
-# Se não houver despacho_anterior então não entrará nesse if pois o resultado será false (não confundir com o resultado do novo ali que fala false) e dará continuidade na função
-# Já se houver um resultado em despacho_anterior ele entrará nesse if por ser True e terminará aqui
-        if despacho_anterior:
+            celula.value = None
+            planilha.save(caminho_arquivo)
 
             return {
                 "novo": False,
-                "hora_despacho": despacho_anterior,
-                "cancelado": False
+                "hora_despacho": "",
+                "cancelado": True
             }
-   
-        hora_despacho = agora().strftime("%H:%M:%S")
+
+        if hora_despacho is None:
+
+            raise ValueError("Horário do despacho não informado")
 
         celula.value = hora_despacho
-
         planilha.save(caminho_arquivo)
 
         return {

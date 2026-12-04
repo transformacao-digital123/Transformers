@@ -64,7 +64,7 @@ function quandoLerQR(texto){
         if (resposta.cancelado){
             document.getElementById("resultado").innerHTML = `
             <h2>❌ Despache cancelado</h2>
-            <p>Pallet Nº <stong>${resposta.numeroPallet}</strong> cujo o identificador é <strong>${resposta.identificadorAtual}</strong> foi cancelado</p>`;
+            <p>Pallet Nº <strong>${resposta.numeroPallet}</strong> cujo o identificador é <strong>${resposta.identificadorAtual}</strong> foi cancelado</p>`;
             
             return; 
         }
@@ -79,7 +79,11 @@ function quandoLerQR(texto){
 
         document.getElementById("resultado").innerHTML = `
         <h2>✅ Despacho Registrado</h2>
-        <p>ODP despachada às <strong>${resposta.hora_despacho}</strong></p>`;
+        <p>ODP despachada às <strong>${resposta.hora_despacho}</strong></p>
+ 
+        ${resposta.excel_atualizado === false
+            ? "<p>⚠️ Banco atualizado mas houve falha ao atualizar Excel.</p>"
+            : ""}`;
     })
 
     .catch(function(erro){

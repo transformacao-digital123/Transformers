@@ -29,8 +29,9 @@ from servicos.progresso.progresso import (obter_progresso,atualizar_progresso)
 from servicos.rastreabilidade.consultar_rastreabilidade import consultar_rastreabilidade
 from servicos.rastreabilidade.atualizar_rastreabilidade import atualizar_rastreabilidade
 from servicos.rastreabilidade.rastreabilidade import localizar_por_identificador
+from servicos.rastreabilidade.pesagem import registrar_pesagem_no_banco
 from servicos.validacao.exceptions import RastreabilidadeNaoEncontradaError
-from servicos.rastreabilidade.despacho import (preencher_despacho, buscar_pallet_no_banco)
+from servicos.rastreabilidade.despacho import (preencher_despacho, registrar_ou_cancelar_despacho)
 from servicos.entradas.armazenamento import pasta_arquivos
 from config import Config # Carrega as configurações do config.py
 from extensions import db,migrate
@@ -360,56 +361,89 @@ def registrar_despacho():
 
     identificador = dados.get("identificador")
     numero_pallet = dados.get("numero_pallet")
-
-    print(f"IDENTIFICADOR: {identificador}")
-    print(f"NUMERO_PALLET: {numero_pallet}")
-
     cancelar = dados.get("cancelar", False)
 
-    if not identificador or not numero_pallet:
+    if not identificador or numero_pallet is None:
         return {
             "sucesso": False,
             "erro": "Identificador ou número do pallet não informado"
         }, 404
 
-    print(f"ROTA: {repr(numero_pallet)}")
+    try:
 
-    localizacao = localizar_por_identificador(identificador, numero_pallet)
+        localizacao = localizar_por_identificador(identificador, numero_pallet)
 
-    if localizacao is None:
+        if localizacao is None:
+            return {
+                "sucesso": False,
+                "erro": "Pallet não encontrado na rastreabilidade"
+            }, 404
+
+# Aqui é feita a consulta no banco de dados
+        resultado = registrar_ou_cancelar_despacho(
+            identificador,
+            numero_pallet,
+            cancelar = cancelar
+        )
+
+# Aqui são todas as possibilidades de erros que a função registrar-ou_cancelar_despacho pode retornar
+        if not resultado["sucesso"]:
+            motivos = {
+                "pallet_nao_encontrado": "Pallet não encontrado no banco",
+                "pesagem_nao_encontrada": "pallet ainda não possui pesagem",
+                "despacho_nao_encontrado": "Não existe despacho ativo para cancelar",
+                "despacho_duplicado": "Despacho duplicado"
+            }
+
+            return {
+                "sucesso": False,
+                "erro": motivos.get(
+                    resultado.get("motivo"),
+                    "Não foi possível realizar a operação")
+            }, 404
+
+        try:
+            preencher_despacho(
+                localizacao["arquivo"],
+                localizacao["aba"],
+                localizacao["linha"],
+                cancelar = cancelar,
+                hora_despacho = resultado.get("hora_despacho")
+            )
+
+            excel_atualizado = True
+
+# Registro de erro caso o banco seja atualizado e o excel não
+        except Exception as erro_excel:
+            excel_atualizado = False
+
+            print(f"Erro ao atualizar o excel: {erro_excel}")
+
         return {
-            "sucesso": False,
-                "erro": "identificador não encontrado"
-        }, 404
-
-    resultado = preencher_despacho(
-        localizacao["arquivo"],
-        localizacao["aba"],
-        localizacao["linha"],
-        cancelar = cancelar
-    )
-
-    if resultado.get("cancelado"):
-        return{
             "sucesso": True,
-            "cancelado": True,
-            "hora_despacho": "",
+            "cancelado": resultado.get("cancelado", False),
+            "ja_despachado": resultado.get("ja_despachado", False),
+            "novo": resultado.get("novo", False),
+            "hora_despacho": resultado.get("hora_despacho", ""),
+            "despacho_id": resultado.get("despacho_id"),
+            "excel_atualizado": excel_atualizado,
             "numeroPallet": numero_pallet,
             "identificadorAtual": identificador
         }
 
-# Aqui é que se o valor de novo for false porque if not True: = if False:
-    if not resultado["novo"]:
+# caso ocorra uma falha inesperada o rollback() impede que os dados do banco sejam atualizados mas não impede o commit de ser realizado
+    except Exception as erro:
+        db.session.rollback()
+
+        print(f"ERRO AO REGISTRAR DESPACHO {erro}")
+
         return {
-            "sucesso": True,
-            "ja_despachado": True,
-            "hora_despacho": resultado["hora_despacho"]
-        }
-# Se for true
-    return {
-        "sucesso": True,
-        "hora_despacho": resultado["hora_despacho"]
-    }
+            "sucesso": False,
+            "erro": "Erro interno ao registrar despacho"
+        }, 500
+
+# @app.route("/registra-despacho", methods = ["POST"])
+
 
 @app.route("/buscar-rastreabilidade",methods = ["POST"])
 def buscar_rastreabilidade_api():
@@ -455,22 +489,40 @@ def buscar_rastreabilidade_api():
 @app.route("/atualizar-rastreabilidade",methods=["POST"])
 def atualizar_rastreabilidade_api():
 
-# Ele recebe todos os dados q1ue o servidor enviar e converte de JSON para dicionário do python para que o seu programa possa usá-lo
-    texto = request.get_json()
+# Ele recebe todos os dados que o servidor enviar e converte de JSON para dicionário do python para que o seu programa possa usá-lo. O silent = true aqui garante que o flask, caso receba um JSON inválido não mande uma mensagem de erro mas sim retorne None
+    dados = request.get_json(silent=True)
 
-    identificador = texto["identificador"]
+# Aqui fazemos uma verificação, o isinstance verififica se o (variável, tipo) batem, no caso dados é a variável e aui verifica se ele é um dicionário por causa do dict. Ou seja, se dados não for um dicionário retornara esse conjunto junto da mensagem de erro
+    if not isinstance(dados, dict):
+        return {
+            "sucesso": False,
+            "Erro": "Dados enviados ao formato inválido"
+        }, 404
 
-    resultado = atualizar_rastreabilidade(identificador,texto)
+    try:
 
-    if resultado is None: 
-        return {"Erro": "não foi possível localizar a rastreabilidade"}, 404
+# Aqui guardamos o valor da função que chamamos, no caso a registrar_pesagem_no_banco
+        resultado = registrar_pesagem_no_banco(dados)
 
-    localizacao = resultado["resultado"]
+# Aqui o Flask devolve o resultado em JSON ao Javascript com status HTTP de sucesso, no caso 200
+        return resultado, 200
 
-    return {
-         "mensagem": "Dados atualizados com sucesso",
-         "resultado": localizacao
-    }
+# Caso ocorra de algum dado estar inválido retorna uma resposta HTTP 400 de erro 
+    except ValueError as erro:
+
+# Caso saibamos a razão do erro a mensagem é retornada com a razão pra gente
+        return {
+            "sucesso": False,
+            "Erro": str(erro)
+        }, 400  
+
+    except Exception:
+
+# Caso não saibamos retorna uma mensagem de erro genérico
+        return {
+            "sucesso": False,
+            "Erro": "Erro interno ao registrar a pesagem"
+        }, 500
 
 @app.route("/acompanhamento")
 def acompanhamento():
