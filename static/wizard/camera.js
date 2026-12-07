@@ -151,14 +151,22 @@ function atualizarRastreabilidade(){
     })
 
     .then(function(resposta){
+
+// Retorna o objeto resposta de JSON em formato javascript, como leva um tempo esse .then conectado fica guardado até a leitura terminar, em que, assim que terminar executa essa função interna
         return resposta.json().then(function(resultado){
 
 // O ! inverte a resposta, ou seja, quando estiver errado por não ter tido uma respoata de 200 a 299 do HTTP irá exibir a mensagem de erro
             if (!resposta.ok) {
+
+// Aqui o throw funciona como uma ejeção, em que, caso retorne erro, pula tudo o que viria a baixo e então emite o erro
                 throw new Error(
+
+// Aqui o || funciona como um "OU", em que, caso a 1º opção não tenha sido encontrado uma resposta a ela é emitida a 2º opção de erro, ex: Caso o python retorne {"Erro": "Identificador não encontrado"}, aqui também exibirá "Identificador não encontrado"
                     resultado.Erro || "Erro ao atualizar os dados"
                 );
             }
+
+// Se tudo der certo, retorna o resultado pro próximo .then
             return resultado
         });
     })

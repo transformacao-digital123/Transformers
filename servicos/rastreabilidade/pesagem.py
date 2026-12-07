@@ -8,7 +8,7 @@ from servicos.conversao.data import agora
 def buscar_ordem_no_banco(identificador):
 
     ordens = OrdemProducao.query.filter_by(
-        identificador = identificador
+        identificador == identificador
     ).all()
 
     if len(ordens) == 0:
@@ -72,14 +72,17 @@ def converter_peso(valor, campo):
 
 # caso ocorra um erro inesperado na hora da conversão manda essa mensagem
     except InvalidOperation:
-        raise ValueError("O campo {campo} possui um valor inválido")
+        raise ValueError(f"O campo {campo} possui um valor inválido")
 
     if not peso.is_finite():
-        raise ValueError("O campo {campo} possui um valor inválido")
+        raise ValueError(f"O campo {campo} possui um valor inválido")
 
 # Aqui impedimos que pesos negativos sejam acrescentados
     if peso < 0:
-        raise ValueError("O campo {campo} não pode ser um valor negativo")
+        raise ValueError(f"O campo {campo} não pode ser um valor negativo")
+
+    if peso != peso.quantize(Decimal("0.01")):
+        raise ValueError(f"O campo {campo} aceita no máximo 2 casas decimais")
 
     return peso
 
@@ -90,21 +93,26 @@ def converter_op(valor, campo):
 
 # Aqui ela transforma as OP de textos em int
     try:
-        return int(valor)
+        numero = int(valor)
     
     except (ValueError, TypeError):
-        raise ValueError("O campo {campo} possui um valor inválido")
+        raise ValueError(f"O campo {campo} possui um valor inválido")
+    
+    if numero < 0:
+        raise ValueError(f"O campo {campo} deve ser maior que zero")
+    
+    return numero
 
 def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
 
 # Aqui foi feito um dicionário em que nele foi descrito 3 informações: 1º - A chave é o nome recebido pelo Javascript; 2º - O elemento da esquerda representa o atributo no modelo PostgreSQL; 3º - O da direita na tupla representa a função responsável pela conversão
     campos = {
-        "peso_liquido": ("peso_liquido", converter_peso),
-        "peso_bruto": ("peso_bruto", converter_peso),
-        "peso_pallet": ("peso_pallet", converter_peso),
-        "peso_total": ("peso_total", converter_peso),
-        "op_material": ("op_material", converter_op),
-        "op_tubete": ("op_tubete", converter_op)
+        "peso_liquido": "peso_liquido",
+        "peso_bruto": "peso_bruto",
+        "peso_pallet": "peso_pallet",
+        "peso_total": "peso_total",
+        "op_material": "op_material",
+        "op_tubete": "op_tubete"
     }
 
     houve_alteracao = False
@@ -113,7 +121,7 @@ def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
     acao = dados.get("acao") or "pesagem"
 
 # Aqui é feito um laço de repetição do dicionário campos, nele campo já requere atributo e conversor
-    for campo, (atributo, conversor) in campos.items():
+    for campo, atributo in campos.items():
 
         valor_recebido = dados.get(campo)
 
@@ -123,7 +131,7 @@ def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
             continue
 
 # Aqui conversor chama a função que tiver sido requerida, caso em um dos loopings a requerida seja converter_peso é ela que sustitui o conversor e então manda seus parâmetros pra ele trabalhar
-        novo_valor = conversor(valor_recebido, campo)
+        novo_valor = valor_recebido
 
 # O getattr permite acessar dinamicamente o atributo de um produto, ex: Caso o atributo seja peso_liquido, ele automaticamente faz pesagem.peso_liquido
         valor_anterior = getattr(pesagem, atributo)
@@ -151,6 +159,14 @@ def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
         houve_alteracao = True
 
     return houve_alteracao
+
+def consultar_historico_pallet(pallet_id):
+
+    historico = HistoricoProducao.query.filter_by(pallet_id = Pallet.id).order_by(
+        HistoricoProducao.criado_em.asc(),
+        HistoricoProducao.id.asc()).all()
+
+    return historico
 
 def registrar_pesagem_no_banco(dados):
 
@@ -213,7 +229,7 @@ def registrar_pesagem_no_banco(dados):
         if valor not in (None, ""):
 
 # Acessa o campo correspondente no dicionário e executa a conversão e ao final inserindo os valores dentro de dados_validados, que logo será enviado a função que trabalha com o histórico
-            dados_validados[campo] =  conversor[valor, campo]
+            dados_validados[campo] =  conversor(valor, campo)
 
     try:
 

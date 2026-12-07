@@ -29,7 +29,7 @@ from servicos.progresso.progresso import (obter_progresso,atualizar_progresso)
 from servicos.rastreabilidade.consultar_rastreabilidade import consultar_rastreabilidade
 from servicos.rastreabilidade.atualizar_rastreabilidade import atualizar_rastreabilidade
 from servicos.rastreabilidade.rastreabilidade import localizar_por_identificador
-from servicos.rastreabilidade.pesagem import registrar_pesagem_no_banco
+from servicos.rastreabilidade.pesagem import (registrar_pesagem_no_banco, consultar_historico_pallet)
 from servicos.validacao.exceptions import RastreabilidadeNaoEncontradaError
 from servicos.rastreabilidade.despacho import (preencher_despacho, registrar_ou_cancelar_despacho)
 from servicos.entradas.armazenamento import pasta_arquivos
@@ -522,6 +522,29 @@ def atualizar_rastreabilidade_api():
         return {
             "sucesso": False,
             "Erro": "Erro interno ao registrar a pesagem"
+        }, 500
+
+@app.route("/historico-pallet/<int:pallet_id>", methods = ["GET"])
+def historico_pallet_api(pallet_id):
+    try:
+        historico = consultar_historico_pallet(pallet_id)
+
+        return {
+            "sucesso": True,
+            "historico": [{
+                "acao": registro.acao,
+                "campo": registro.campo,
+                "valor_anterior": registro.valor_anterior,
+                "valor_novo": registro.valor_novo,
+                "data": registro.criado_em.isoformat()
+            }
+            for registro in historico
+            ]
+        }, 200
+    except Exception:
+        return{
+            "sucesso": False,
+            "erro": "Erro ao consultar histórico"
         }, 500
 
 @app.route("/acompanhamento")
