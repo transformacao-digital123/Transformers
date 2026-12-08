@@ -2,7 +2,7 @@ from flask import Flask, render_template, request, send_file
 from openpyxl import load_workbook
 import os
 import traceback
-from datetime import datetime
+from datetime import datetime, date
 import uuid
 from sqlalchemy import text
 
@@ -33,6 +33,8 @@ from servicos.rastreabilidade.pesagem import (registrar_pesagem_no_banco, consul
 from servicos.validacao.exceptions import RastreabilidadeNaoEncontradaError
 from servicos.rastreabilidade.despacho import (preencher_despacho, registrar_ou_cancelar_despacho)
 from servicos.entradas.armazenamento import pasta_arquivos
+from servicos.acompanhamento.consultar import consultar_producao
+from servicos.producao.odp import gerar_excel_acompanhamento
 from config import Config # Carrega as configurações do config.py
 from extensions import db,migrate
 from models import PeriodoProducao, GrupoProducao, OrdemProducao, PesagemProducao, Pallet, Despacho, HistoricoProducao, LinkUtilizado, PerfilOperacional, Usuario
@@ -524,29 +526,6 @@ def atualizar_rastreabilidade_api():
             "Erro": "Erro interno ao registrar a pesagem"
         }, 500
 
-@app.route("/historico-pallet/<int:pallet_id>", methods = ["GET"])
-def historico_pallet_api(pallet_id):
-    try:
-        historico = consultar_historico_pallet(pallet_id)
-
-        return {
-            "sucesso": True,
-            "historico": [{
-                "acao": registro.acao,
-                "campo": registro.campo,
-                "valor_anterior": registro.valor_anterior,
-                "valor_novo": registro.valor_novo,
-                "data": registro.criado_em.isoformat()
-            }
-            for registro in historico
-            ]
-        }, 200
-    except Exception:
-        return{
-            "sucesso": False,
-            "erro": "Erro ao consultar histórico"
-        }, 500
-
 @app.route("/acompanhamento")
 def acompanhamento():
     return render_template("acompanhamento.html")
@@ -554,82 +533,43 @@ def acompanhamento():
 # Serve para ser usado como o filtrador da data e turno quando for solicitado a visualização da planilha
 @app.route("/opcoes-acompanhamento")
 def opcoes_acompanhamento():
-    arquivos = []
 
-# Aqui será feito uma verificação, através do nome do caminho, de todos os caminhos dos arquivos
-    for nome in os.listdir(pasta_arquivos()):
+# Aqui é pego as datas de periodo e coletadas em ordem decresecente, ou seja, do mais recente ao mais antigo
+    periodos = PeriodoProducao.query.order_by(
+        PeriodoProducao.data.desc()
+    ).all()
 
-# Se, tudo em minúsculo, o caminho terminar em ".xlsx" ou começar com "~$", representa arquivos temporários ocultos que o próprio excel cria quando está aberto, simplesmente continue
-        if not nome.lower().endswith(".xlsx") or nome.startswith("~$"):
-            continue
+    opcoes = []
 
-# Pega e faz a separação do nome do arquivo com sua terminação(.xlsx), em que ele pegará pra guardar apenas o 1° valor
-        base = os.path.splitext(nome)[0]
-
-# Aqui ele irá separar o texto em 3 partes através do "_", a data, o próprio _, e o turno
-        data_texto, separador, turno = base.partition("_")
-
-# aqui verificará se tem o separador("_") e o turno depois dele, caso esteja fora do padrão ele apenas dará continue e seguirá reto
-        if not separador or not turno:
-            continue
-
-# Aqui faremos uma verificação, se a data que for passada for uma data convencional não acontecerá nada demais, caso contrário, caso haja algo como dia 32 ela dará erro
-# Aqui há 2 formatações de data,isso se deve porque a 1º está ali para a nossa visualização, já que usamos o método brasileiro, enquanto o 2º serve para enviar para o servidor qual a data, pois o sistema funciona no método americano, mas isso não afetará nada no nosso cotidiano, é apenas uma forma de evitar bug
-        try:
-            data = datetime.strptime(
-                data_texto, "%d-%m-%Y"
-            ).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-
-# Guarda em arquivos o nome, data e turno do arquivo
-        arquivos.append({
-            "nome": nome,
-            "data": data,
-            "turno": turno
+# Aqui é incluído na lista opcoes as datas (está no formato da ido pra que o javascript possa interpretá-lo) e turnos 
+    for periodo in periodos:
+        opcoes.append({
+            "data": periodo.data.isoformat(),
+            "turno": periodo.turno
         })
 
 # Retorna em um formato que o.json consiga entender para que quem o chamou possa processar os dados
-    return {"arquivos": arquivos}
+    return {"periodos": opcoes}
 
 @app.route("/dados-acompanhamento")
 def dados_acompanhamento():
 
-# Aqui ele pegará o URL que está no momento, por exemplo /dados-acompanhamento?arquivo=planilha_manha.xlsx, e pegará tudo o que tiver depois de arquivo e guardará na nova variável arquivo
-    nome_arquivo = request.args.get("arquivo")
+    data_texto = request.args.get("data")
+    turno = request.args.get("turno")
 
-# Aqui é uma verificação, se não houver nem o nome do arquivo nem se existe um arquivo com esse nome no servidor, retornará erro, se não apenas irá continuar reto
-    if not nome_arquivo:
-        return {"Erro": "Arquivo não encontrado"}, 404
+# Verifica se os 2 parâmetros foram enviados
+    if not data_texto or not turno:
+        return {"Erro": "Data e turno são obrigatórios"}, 400
 
-    caminho = (os.path.join(pasta_arquivos(), nome_arquivo))
+# Converte o texto recebido em um formato iso que seja fácil do python interpretar
+    try:
+        data = datetime.strptime(data_texto, "%Y-%m-%d").date()
 
-    planilha = load_workbook(caminho, data_only=True)
+    except ValueError:
+        return {"Erro": "Data inválida"}, 400
 
-    dados = []
-
-# Aqui ele verificará todas as abas daquele arquivo,no caso só 1
-    for aba in planilha.worksheets:
-
-# Irá analisar todas as linhas, começando da 6 até a última linha preenchida (isso devido ao + 1)
-        for linha in range(6, aba.max_row + 1):
-
-            valores = []
-
-# É essa parte a responsável por exibir as colunas, sem elas nada seria exibido, no caso de C até AB
-# Aqui irá fazer uma análise de C a X e acrescentará em valores os valores que estiverem nas células analisadas
-            for coluna in range(3, 30): 
-                valores.append(aba.cell(linha, coluna).value)
-
-# Se a linha tiver ao menos 1 valor em valores ele seguirá seu rumo como deveria, se não dará erro
-            if any(valor is not None for valor in valores):
-                dados.append({
-                    "aba": aba.title,
-                    "linha": linha,
-                    "valores": valores
-                })
-
-    planilha.close()
+# Consulta a produção no PostgreSQL
+    dados = consultar_producao(data, turno)
 
     return {"dados": dados}
 
@@ -653,21 +593,34 @@ def rastreabilidade():
 @app.route("/baixar-acompanhamento")
 def baixar_acompanhamento():
 
-    nome_arquivo = request.args.get("arquivo")
+    data_texto = request.args.get("data")
+    turno = request.args.get("turno")
 
-    if not nome_arquivo:
-        return {"Erro": "Arquivo não informado"}, 400
+    if not data_texto or not turno:
+        return {"Erro": "Data e turno são obrigatórios"}, 400
 
-    caminho = os.path.join(pasta_arquivos(), nome_arquivo)
+    try:
+        data = datetime.strptime(data_texto, "%Y-%m-%d").date()
+    except ValueError:
+        return {"Erro": "Data inválida"}, 400
 
-    if not os.path.exists(caminho):
-        return {"Erro": "Arquivo não encontrado"}, 404
+    dados = consultar_producao(data, turno)
 
-    return send_file(
+    if not dados:
+        return {"Erro": "Nenhum registro encontrado"}, 404
+
+    caminho = gerar_excel_acompanhamento(dados, data, turno)
+
+    resposta =  send_file(
         caminho,
-        as_attachment=True,
-        download_name=nome_arquivo
+        as_attachment = True,
+        download_name = f"{data_texto}_{turno}.xlsx"
     )
+
+    resposta.call_on_close(lambda: os.remove(caminho)
+                           if os.path.exists(caminho) else None)
+
+    return resposta
 
 if __name__ == "__main__":
     app.run(debug=True)

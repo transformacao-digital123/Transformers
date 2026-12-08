@@ -74,43 +74,39 @@ function carregarDados() {
     botaoAtualizar.disabled = true;
     botaoAtualizar.textContent = "Carregando...";
 
-// Aqui o .find irá vasculhar o arquivosDisponíveis buscando um valor condizente ao requerido, no caso, tanto a data quanto o turno devem ser correspondentes
-    const arquivoSelecionados = arquivosDisponiveis.find(arquivo => arquivo.data === data && arquivo.turno === turno)
+    const periodoExiste = periodosDisponiveis.some(periodo => periodo.data === data && periodo.turno === turno);
 
-// Se o .find não encontra um valor correspondente ele mandará essa mensagem
-    if (!arquivoSelecionados) {
-    document.getElementById("tabela-dados").innerHTML = "";
-    arquivoAtual = null;
+    if (!periodoExiste) {
+        document.getElementById("tabela-dados").innerHTML = "";
 
-    alert("Não foi encontrada uma planilha para essa data e/ou turno");
-    restaurarBotaoAtualizar();
-    return;
+        alert("Não foi encontrada produção para essa data e turno");
+
+        restaurarBotaoAtualizar();
+
+        return;
     }
 
-// Se achar ele guardará o nome físico do arquivo aqui
-    arquivoAtual = arquivoSelecionados.nome;
+    const parametros = new URLSearchParams({
+        data: data,
+        turno: turno
+    });
 
-    fetch("/dados-acompanhamento?arquivo=" +
-        encodeURIComponent(arquivoAtual)
-    )
+    fetch("/dados-acompanhamento?" + parametros.toString())
 
 // Transforma a resposta que vier em uma linguagem que o javascript entenda, json
-    .then(function(resposta) {
-        return resposta.json();
-    })
+    .then(resposta => resposta.json())
 
     .then(resultado => {
 
 // Se ocorrer um erro nessa parte será enviada uma mensagem de erro para ambos
         if (resultado.erro || resultado.Erro) {
 
-            restaurarBotaoAtualizar();
+            // restaurarBotaoAtualizar();
             alert(resultado.erro || resultado.Erro);
             return;
         }
 
-        const tabela =
-            document.getElementById("tabela-dados");
+        const tabela = document.getElementById("tabela-dados");
 
 // Pega a página HTML e apaga o conteúdo dele, isso serve para quando formos mudar de data ou turno
         tabela.innerHTML = "";
@@ -121,46 +117,75 @@ function carregarDados() {
 // É criada uma linha de tabela em branco
             const tr = document.createElement("tr");
 
-// O tr é a linha inteira, enquanto cada td é uma célula dessa linha
+// Aqui, caso haja 2 despachos, por exemplo, ele guardará em despacho o 2º valor que será null por ter sido o que não foi cancelado, ou seja, um pallet atual que foi despachado, e não um antigo.
+// O item.despachos acessa a lista de despachos do pallet, o ?. verifica se existe uma lista antes de tentar acessar a lista der despachos do pallet e o .find() procura um elemento que atenda uma condição
+            const despachoAtivo = item.despachos?.find(despacho => despacho.cancelado_em === null);
 
-// Aqui ele irá criar uma célula vazia que irá conter o nome da aba  do excel e então será posto dentro da aba que criamos (tr (table row (linha da tabela)))
-// O appendChild() significa, neste contexto, adicionara célula com texto a linha HTML
-            const tdAba = document.createElement("td");
-            tdAba.textContent = item.aba;
-            tr.appendChild(tdAba);
+            const colunas = [
 
-// Aqui ele irá criar uma célula (td (table data(dado da tabela))) vazia que irá conter o nome da do Nº linha do excel e então será posto dentro da linha que criamos (tr) só que dessa vez é posto o Nº da linha física do Excel na 2ª coluna da tabela
-// O appendChild() significa, neste contexto, adicionar a célula com Nº da linha na linha HTML
-            const tdLinha = document.createElement("td");
-            tdLinha.textContent = item.linha;
-            tr.appendChild(tdLinha);
+                item.pedido,
+                item.odp,
+                despachoAtivo?.status ??"", // Aqui diz, se existir um operador ativo pegue seu status, já o operador ?? é chamado de nullish coalescing, cuja sua função é, caso o objeto da esquerda não possua valor ou seja vazio ele é substituído pelo da direita
+                item.numero_pallet,
 
-// O valores já visualizou quais são as colunas desde app.py, então é criada uma célula para cada um dos valores de cada linha
-// O ?? serve para, caso a célula esteja vazia ao invés de pôr null, põe o valor especificado, no caso ""
-            item.valores.forEach(valor =>{
+// Nesses trechos deixamos o ? pois, como podem certas partes retornarem vazias esse operador evita de dar erro com, nesse caso, retornando null
+                item.pesagem?.peso_liquido,
+                item.pesagem?.peso_bruto,
+                item.pesagem?.peso_palete,
+                item.pesagem?.peso_total,
+                item.pesagem?.op_material,
+                item.pesagem?.op_tubete,
 
+                item.cliente,
+                item.padrao,
+                item.filme,
+                item.peso_tubete,
+                item.observacoes,
+
+                item.operador,
+                item.maquina,
+                item.meta,
+
+                "", // OdP do histórico da pesagem
+                "", // Pallet da pesagem 
+                "", // Data da pesagem
+                "", // Hora da pesagem
+                item.identificador,
+                "", // Ação
+                "", // valor anterior
+                "", // Novo valor
+                "" // Despachante
+            ];
+
+// ForEach percorre cada valor da lista
+            colunas.forEach(valor => {
+
+// Aqui estamos criando uma célula HTML
                 const td = document.createElement("td");
 
-                td.textContent =
-                    valor ?? "" ;
+// Aqui estamos inserindo o conteúdo dentro dessa célula
+                td.textContent = valor ?? "";
 
-// 
+// Aqui estamos adicionando a celula à linha da tabela
                 tr.appendChild(td);
-
             });
 
+// Aqui estamos adicionando a linha completa na tabela
             tabela.appendChild(tr);
-
         });
-
-        restaurarBotaoAtualizar();
 
     })
 
+// O tr é a linha inteira, enquanto cada td é uma célula dessa linha
+
     .catch(erro => {
         console.error(erro);
-        restaurarBotaoAtualizar();
         alert("Erro ao carregar os dados.");
+    })
+
+// Deixamos o restaurarBotaoAtualizar() no finally() pois assim ele será executado independente de ter sido um su8cesso ou fracasso, assim evitando repetições desnecessárias
+    .finally(() => {
+        restaurarBotaoAtualizar();
     });
 }
 
@@ -173,21 +198,23 @@ function restaurarBotaoAtualizar(){
 
 function baixarExcel() {
 
+    const dataDigitada = document.getElementById("data").value;
+    const data = converterDataParaISO(dataDigitada);
+    const turno = document.getElementById("turno").value;
+
 // Serve para, caso arquivoatual esteja vazio, mandar essa mensagem
-    if (!arquivoAtual) {
-        alert("Selecione um arquivo.");
+    if (!data || ! turno) {
+        alert("Selecione uma data e um turno.");
         return;
     }
 
+    const parametros = new URLSearchParams({
+        data: data,
+        turno: turno
+    });
 // Navega até a rota de download
-    window.location.href =
-
-// substirui a palavra que tiver depois do = pelo valor de arquivoAtual
-        "/baixar-acompanhamento?arquivo=" +
-        encodeURIComponent(arquivoAtual);
+    window.location.href = "/baixar-acompanhamento?" + parametros.toString(); // substitui a palavra que tiver depois do = pelo valor de parametros
 }
-
-let arquivosDisponiveis = [];
 
 function carregarOpcoes(){
     fetch("/opcoes-acompanhamento")
@@ -197,10 +224,13 @@ function carregarOpcoes(){
 
     .then(resultado => {
 
-// Aqui guardaremos o valor recebido dentro de arquivosDisponiveis
-        arquivosDisponiveis = resultado.arquivos;
+// Aqui guardaremos o valor recebido dentro de periodosDisponiveis
+       periodosDisponiveis = resultado.periodos;
 
         const campoTurno = document.getElementById("turno");
+
+// Essa parte serve para que a opção do campo do turno não recarregue toda vez esses mesmos turnos ficando uma lista gigante pra escolher de Manhã e Noite várias e várias vez, ficando limitado a só 1 de cada
+        campoTurno.innerHTML = "";
 
 // Guardará em data arquivosDisponíveis, que, através do .map, pegará da lista que receber só as turnos e porá em arquivos (graças ao new set() nenhuma das turnos pegas será duplicada e o ... transforma o Set em uma lista normal de volta que poderemos usar, isso por que o Set transforma a lista em um objeto conjunto)
         const turnos = ["Manhã","Noite"];

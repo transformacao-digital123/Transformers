@@ -8,7 +8,7 @@ from servicos.conversao.data import agora
 def buscar_ordem_no_banco(identificador):
 
     ordens = OrdemProducao.query.filter_by(
-        identificador == identificador
+        identificador = identificador
     ).all()
 
     if len(ordens) == 0:
@@ -162,7 +162,7 @@ def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
 
 def consultar_historico_pallet(pallet_id):
 
-    historico = HistoricoProducao.query.filter_by(pallet_id = Pallet.id).order_by(
+    historico = HistoricoProducao.query.filter_by(pallet_id = pallet_id).order_by(
         HistoricoProducao.criado_em.asc(),
         HistoricoProducao.id.asc()).all()
 

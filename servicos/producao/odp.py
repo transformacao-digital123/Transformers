@@ -3,6 +3,8 @@ from openpyxl.styles import Font, Alignment
 from openpyxl.drawing.image import Image
 import os
 from copy import copy
+import tempfile
+from datetime import datetime
 
 from servicos.validacao.exceptions import AbaNaoEncontradaError
 from servicos.entradas.armazenamento import caminho_arquivo
@@ -12,7 +14,7 @@ ALINHAMENTO_PADRAO = Alignment(horizontal="center", vertical="center",wrap_text=
 
 FONTE_PADRAO = Font(name="Arial", size=11)
 
-def preencher_odps(ordens):
+def preencher_odps(ordens, caminho_saida_personalizado = None   ):
 
     primeira_ordem = ordens[0]
 
@@ -61,26 +63,33 @@ def preencher_odps(ordens):
         if odp_anterior is not None and ordem["odp"] != odp_anterior:
             linha += 1
 
-        aba[f"C{linha}"] = ordem["numero_pedido"]
+        aba[f"C{linha}"] = ordem.get("numero_pedido", ordem.get("pedido", ""))
         aba[f"D{linha}"] = ordem["odp"]
 
+# Dados de pesagem
+        pesagem = ordem.get("pesagem") or {}
+
+# Despacho ativo
+        despacho_ativo = next((despacho for despacho in ordem.get("despachos", [])
+                              if despacho.get("cancelado_em") is None), None)
+
 # Despachamento
-        aba[f"E{linha}"] = ""
+        aba[f"E{linha}"] = (datetime.fromisoformat(despacho_ativo["data"]).strftime("%H:%M:%S") if despacho_ativo else "")
 
 # Valores que serão preenchidos na pesagem
-        aba[f"F{linha}"] = ""
-        aba[f"G{linha}"] = ""
-        aba[f"H{linha}"] = ""
-        aba[f"I{linha}"] = ""
-        aba[f"J{linha}"] = ""
-        aba[f"K{linha}"] = ""
-        aba[f"L{linha}"] = ""
+        aba[f"F{linha}"] = ordem.get("numero_pallet", "")
+        aba[f"G{linha}"] = pesagem.get("peso_liquido", "")
+        aba[f"H{linha}"] = pesagem.get("peso_bruto", "")
+        aba[f"I{linha}"] = pesagem.get("peso_palete", "")
+        aba[f"J{linha}"] = pesagem.get("peso_total", "")
+        aba[f"K{linha}"] = pesagem.get("op_material", "")
+        aba[f"L{linha}"] = pesagem.get("op_tubete", "")
 
         aba[f"M{linha}"] = ordem["cliente"]
         aba[f"N{linha}"] = ordem["padrao"]
         aba[f"O{linha}"] = ordem["filme"]
         aba[f"P{linha}"] = ordem["peso_tubete"]
-        aba[f"Q{linha}"] = ordem.get("observacao","")
+        aba[f"Q{linha}"] = ordem.get("observacao",ordem.get("observacoes", ""))
         aba[f"R{linha}"] = ordem["operador"]
         aba[f"S{linha}"] = ordem["maquina"]
 
@@ -112,7 +121,10 @@ def preencher_odps(ordens):
     if aba_modelo.title in planilha.sheetnames:
         planilha.remove(aba_modelo)
 
-    caminho_saida = caminho_arquivo(f"{data}_{primeira_ordem['turno']}.xlsx")
+    if caminho_saida_personalizado:
+        caminho_saida = caminho_saida_personalizado
+    else:
+        caminho_saida = caminho_arquivo(f"{data}_{primeira_ordem['turno']}.xlsx")
 
     planilha.save(caminho_saida)
     planilha.close()
@@ -120,11 +132,40 @@ def preencher_odps(ordens):
     print("SALVANDO O ARQUIVO:", os.path.abspath(caminho_saida))
     return caminho_saida
 
+def gerar_excel_acompanhamento(dados, data, turno):
+
+    ordens = []
+
+# Aqui percorre cada registro da lista dados
+    for item in dados:
+
+# Criamos um dicionário a partir de outro através do dict. Assim, podemos fazer as alterações que quisermos sem modificar o dicionário recebido pelo PostgreSQL
+        ordem = dict(item)
+
+        ordem["data"] = data
+        ordem["turno"] = turno
+
+# Aqui acrescentamos apenas pra adaptar seus nomes, que no banco de dados seus nomes são diferentes
+        ordem["numero_pedido"] = ordem.get("pedido")
+        ordem["observacao"] = ordem.get("observacoes", "")
+
+        ordens.append(ordem)
+
+# Aqui usamos o método mkstemp do módulo tempfile, que cria um arquivo temporário e retorna 2 informações, descritor, identificador do arquivo aberto pelo sistema, e caminho_temporario, endereço onde o arquivo foi criado
+# Tudo isso com o argumento suffix=".xlsx" que define o arquivo da extensão .xlsx do Excel
+    descritor, caminho_temporario = tempfile.mkstemp(suffix = ".xlsx")
+
+    os.close(descritor)
+
+    preencher_odps(ordens, caminho_saida_personalizado=caminho_temporario)
+
+    return caminho_temporario
+
 # A partir daqui comerça o trabalho para lidar com o apontamento
 
 def localizar_odp(aba, odp):
 
-# Aqui ele analisará cada linha desde a 1 até o final, mas devido ao python considerar que ele lerá somente até o valor antes do último colocamos o +1
+# Aqui ele analisará cada linha desde a 1 até o final, mas devido ao python considerar que ele lerá somente até o valor antes do último colocamos o + 1
     for linha in range(1, aba.max_row + 1):
 
 # Se o valor da célula for igual a odp retornará linha
