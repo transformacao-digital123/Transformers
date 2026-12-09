@@ -11,12 +11,12 @@ def extrair_pesos(parte_direita):
     for peso in pesos:
         if len(pesos) > 1:
             if "KG DE FILME" in peso:
-                peso_filme = pesos[0].replace("KG DE FILME", "").replace("DE FILME", "").strip()
+                peso_filme = pesos[0].replace("KG DE FILME", "").replace("G DE FILME", "").replace("DE FILME", "").strip()
         else:
-            peso_filme = pesos[0].replace("KG DE FILME)", "").replace("DE FILME)", "").strip()
+            peso_filme = pesos[0].replace("KG DE FILME)", "").replace("G DE FILME)", "").replace("DE FILME)", "").strip()
 
     if len(pesos) > 1:
-        peso_tubete = pesos[1].replace("KG DE TUBETE)", "").replace("DE TUBETE)", "").strip()
+        peso_tubete = pesos[1].replace("KG DE TUBETE)", "").replace("G DE TUBETE)", "").replace("DE TUBETE)", "").strip()
     else:
         peso_tubete = ""
 
@@ -40,7 +40,10 @@ def interpretar_padrao(texto):
 # FILME PRETO MAN - (3 KG DE FILME + 0,5 KG DE TUBETE)
 
 # separação das partes
-    partes = texto.split("-")
+    if "-" in texto:
+        partes = texto.split("-")
+    else:
+        partes = texto.split("(")
 
 # Proteção para caso o PADRÃO  não tenha hífen
     if len(partes) != 2:

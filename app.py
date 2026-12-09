@@ -2,7 +2,7 @@ from flask import Flask, render_template, request, send_file
 from openpyxl import load_workbook
 import os
 import traceback
-from datetime import datetime, date
+from datetime import datetime
 import uuid
 from sqlalchemy import text
 

@@ -1,5 +1,5 @@
 from uuid import uuid4
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from models.periodos_producao import PeriodoProducao
@@ -149,6 +149,10 @@ def validar_ordens(ordens):
 
     for indice, ordem in enumerate(ordens, start = 1):
 
+        print(f"ORDEM {indice}")
+        print("Data:", ordem.get("data"))
+        print("Tipo:", type(ordem.get("data")))
+
 # Percorreo dicionário campos_obrigatorios, com o métoddo .items() acessando simultaneamente a chave e o valor de cada elemento, ex: campo = "data" e nome_campo = "Data", e assim por diante, para cada campo obrigatório, verificando se o valor correspondente está presente na ordem, caso não esteja, é levantada uma exceção com a mensagem de erro apropriada
 
         for campo, nome_campo in campos_obrigatorios.items():
@@ -160,13 +164,18 @@ def validar_ordens(ordens):
             if valor is None or (isinstance(valor, str) and not valor.strip()):
                 raise CampoObrigatorioNaoEncontradoError(f"{nome_campo} não foi informado na ordem {indice} da planilha")
 
-        if type(ordem["data"]) is not date:
+        if not isinstance(ordem["data"], (date, datetime)):
             raise CampoObrigatorioNaoEncontradoError(f"A data da ordem {indice} da planilha está em um formato inválido")
+
+        if isinstance(ordem["data"], datetime):
+            ordem["data"] = ordem["data"].date()
 
         peso = ordem.get("peso_tubete")
 
 # Aqui peso_tubete pode ser vazio também, então aqui é feito a verificação se está vazio, se o valor não for nem vazaio nem um número ele dará erro
-        if peso not in (None, ""):
+        if peso is None or (isinstance(peso,str) and not peso.strip()):
+            ordem["peso_tubete"] = None
+        else:
             try:
                 peso = Decimal(str(peso).replace(",", "."))
 
@@ -180,6 +189,8 @@ def validar_ordens(ordens):
 # O normalize elimina zeros decimais desnecessários, as_tuple acessa a representação interna do número, e exponent verifica a posição, no caso quantas casas ele tem após a vírgula, se tiver mais de 2 ele emite um erro
             if peso.normalize().as_tuple().exponent < -2:
                 raise CampoObrigatorioNaoEncontradoError(f"O peso do tubete da ordem {indice} da planilha deve ter no máximo 2 casas decimais após a vírgula")
+
+            ordem["peso_tubete"] = peso
 
 # Aqui criamos uma tupla, ou seja, dados semelhantes a lista só que não podem ser alterados
         chave = (

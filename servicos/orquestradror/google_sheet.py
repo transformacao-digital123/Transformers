@@ -14,10 +14,10 @@ from servicos.rastreabilidade.rastreabilidade import gerar_identificador,carrega
 from servicos.producao.odp import  preencher_odps
 from servicos.etiquetas.etiqueta import preencher_etiqueta
 from servicos.validacao.tratador_erros import RemessaNaoEncontradaError, NenhumaOdpNovaError
-
 from servicos.entradas.armazenamento import pasta_arquivos
 from servicos.producao.acrescentar_remessa import acrescentar_odps_por_remessa
 from servicos.etiquetas.gerador_pdf import criar_pdf, adicionar_etiqueta_pdf
+from servicos.persistencia.producao import persistir_programacao
 
 # Aqui o os.path.abspath(__file__) transforma o caminho em absoluto, assim mostra o caminho inteiro com o __file__ sendo usado para encontrar a localização exata do arquivo
 # Por isso aplicamos também o os.path.dirname() para que possamos chegar a pasta raíz do projeto, o 1º os.path.dirname() regride pra só mostrar até a pasta assets, + 1 pra static, e o último pra finalmente chegar em Transformers - Convertedor de arquivos que é a raíz do projeto, assim no CAMINHO_LOGO ele terá a raíz de onde a logo está saindo
@@ -167,6 +167,8 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
         except Exception as erro:
 
             raise
+
+    persistir_programacao(ordens, link)
 
 # Aqui criamos o caminho que será usado pela etiqueta
     caminho_pdf = os.path.join(pasta_arquivos(), "Etiquetas.pdf")
