@@ -516,15 +516,24 @@ def atualizar_rastreabilidade_api():
         return {
             "sucesso": False,
             "Erro": str(erro)
-        }, 400  
+        }, 400
 
-    except Exception:
+    except Exception as erro:
+        import traceback
+        traceback.print_exc()
 
-# Caso não saibamos retorna uma mensagem de erro genérico
         return {
             "sucesso": False,
-            "Erro": "Erro interno ao registrar a pesagem"
+            "Erro": str(erro)
         }, 500
+
+#     except Exception:
+
+# # Caso não saibamos retorna uma mensagem de erro genérico
+#         return {
+#             "sucesso": False,
+#             "Erro": "Erro interno ao registrar a pesagem"
+#         }, 500
 
 @app.route("/acompanhamento")
 def acompanhamento():

@@ -60,16 +60,16 @@ function quandoLerQR(texto) {
             <label for = "numero_pallet">Nº do PALLET: <select id = "numero_pallet" name = "numero_pallet" required><option value = "" disabled>Selecione o pallet</option></select></label>
             <br>
             <br>
-            <label>PESO LÍQUIDO: <input type="text" id = "peso_liquido" name = "peso_liquido"></label>
+            <label>PESO LÍQUIDO: <input type="text" id = "peso_liquido" name = "peso_liquido" inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8</label>
             <br>
             <br>
-            <label>PESO BRUTO: <input type="text" id = "peso_bruto" name = "peso_bruto"></label>
+            <label>PESO BRUTO: <input type="text" id = "peso_bruto" name = "peso_bruto" inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8></label>
             <br>
             <br>
-            <label>PESO PALETE: <input type="text" id = "peso_pallet" name = "peso_pallet"></label>
+            <label>PESO PALETE: <input type="text" id = "peso_pallet" name = "peso_pallet" inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8></label>
             <br>
             <br>
-            <label>PESO TOTAL: <input type="text" id = "peso_total" name = "peso_total"></label>
+            <label>PESO TOTAL: <input type="text" id = "peso_total" name = "peso_total"   inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8></label>
             <br>
             <br>
             <label>OP MATERIAL: <input type="text" id = "op_material" name = "op_material" maxlength = 6 minlength = "6" inputmode = "numeric" pattern = "[0-9]{6}" minlength = "6" oninput = "this.value = this.value.replace(/[^0-9]/g,'')"></label>
@@ -234,3 +234,40 @@ function exibirOPsExistentes(op_material,op_tubete){
 leitor.render(
     quandoLerQR
 );
+
+function limitarPeso(campo) {
+
+    let valor = campo.value;
+
+// Aqui só permite somente Nº, ponto e vírgulas
+    valor = valor.replace(/[^0-9.,]/g,"")
+
+// O método .match(/[.,]/) serve pra capturar o separador do Nº inteiro das casas decimais, seja em vírgula ou ponto
+    const separador = valor.match(/[.,]/);
+
+// Se não houver separador separador guardará null, se houver guarda o valor posicinado em posicao
+    if (separador){
+
+        const posicao = valor.indexOf(separador[0]);
+
+// Corta o texto do início (0) até antes do operador
+        let parteInteira = valor.slice(0, posicao);
+
+// Corta tudo o que vem depois do separador (posicao + 1)
+        let parteDecimal = valor.slice(posicao + 1);
+
+// Limita os gigitos antes do separador a até 8 digitos inteiro e 2 decimais
+        parteInteira = parteInteira.slice(0,8);
+        parteDecimal = parteDecimal.replace(/[.,]/g,"").slice(0, 2);
+
+// Junto ambas as partes em um único valor
+        valor = parteInteira + separador[0] + parteDecimal;
+
+// Caso não contenha Nº decimal apenas captura os 8 digitos inteiros
+    } else {
+        valor = valor.slice(0,8);
+
+// Devolve o valor limpo e formatado pro input do HTML
+    }
+    campo.value = valor;
+}

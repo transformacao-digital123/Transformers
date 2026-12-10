@@ -117,6 +117,47 @@ def preencher_odps(ordens, caminho_saida_personalizado = None   ):
 
         odp_anterior = ordem["odp"]
 
+# Lista vazia que armazenará os históricos
+    historicos = []
+
+    for ordem in ordens:
+
+# Aqui guarda em historico tudo que foi registrado em historico
+        historicos = ordem.get("historico", [])
+
+        if not historicos:
+            continue
+
+# Pula 1 linha pra separar ocorrências do histórico
+        linha += 1
+
+# Agora cada registro representa 1 alteração
+        for registro in historicos:
+
+# No banco a data chega assim: "2026-12-09T11:05:04", aqui estamos convertendo em um objeto de data e hora que o python consiga interpretar
+            data_hora =  datetime.fromisoformat(registro["criado_em"])
+
+            aba[f"U{linha}"] = ordem["odp"]
+            aba[f"V{linha}"] = ordem.get("numero_pallet","")
+            aba[f"W{linha}"] = data_hora.strftime("%d/%m/%Y")
+            aba[f"X{linha}"] = data_hora.strftime("%H:%M:%S")
+            aba[f"Y{linha}"] = ordem["identificador"]
+
+            acao = registro.get("acao", "")
+            campo = registro.get("campo_alterado", "")
+
+            aba[f"Z{linha}"] = f"{acao} - {campo}"
+            aba[f"AA{linha}"] = registro.get("valor_anterior", "")
+            aba[f"AB{linha}"] = registro.get("valor_novo", "")
+            aba[f"AC{linha}"] = ""
+
+            for coluna in ["U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC"]:
+
+                aba[f"{coluna}{linha}"].font = FONTE_PADRAO
+                aba[f"{coluna}{linha}"].alignment = ALINHAMENTO_PADRAO
+
+            linha += 1
+
 # Remove a aba_modelo antes de salvar
     if aba_modelo.title in planilha.sheetnames:
         planilha.remove(aba_modelo)
@@ -208,6 +249,9 @@ def localizar_fim_odps(aba):
     return ultima_linha
 
 def localizar_pallet(aba,identificador,numero_pallet):
+
+    identificador = str(identificador).strip()
+    numero_pallet = str(numero_pallet).strip()
 
     print("LOCALIZAR PALLET:", repr(numero_pallet))
 

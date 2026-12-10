@@ -111,6 +111,9 @@ def obter_ou_criar_odp(ordem, grupo,  link):
         db.session.add(odp)
         db.session.flush()
 
+# Aqui, caso a ocorrência seja nova, ele usará o identificador que acabou de ser criado, se for feita uma conversão com a mesma ocorrência será usado o identificador que foi produzido anteriormente
+    ordem["identificador"] = odp.identificador
+
     return odp
 
 def obter_ou_criar_link(link):

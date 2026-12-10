@@ -174,10 +174,110 @@ function carregarDados() {
             tabela.appendChild(tr);
         });
 
+// Aqui criamos uma lista vazio de historicos
+        const historicos = [];
+
+// resultado recebe a resposta do servidor, dados contém as ocorrências da produção, forEach é métodoque percorre cada elemento de uma lista e item => é a função que será executada pra cada elemento em que item representa a ocorrência que está sendo analisada naquele momento
+        resultado.dados.forEach(item => {
+
+// Aqui funciona da mesma maneira só que pro histórico, a única diferença é que ? significa que a função só continua se item.historico existir e não for null ou undefined
+            item.historico?.forEach(registro => {
+
+// Aqui o .push() adiciona um novo elemento ao final da lista historicos, que no caso, esses elementos são obtidos através do ... que faz uma cópia do objeto registro pra um novo objeto mais a coleta da OdP, numero_pallet e identificador. Ou seja, todos esses dados ficam guardados numa variável só
+                historicos.push({
+                    ...registro,
+                    odp: item.odp,
+                    numero_pallet: item.numero_pallet,
+                    identificador: item.identificador
+                });
+            });
+        });
+
+// Aqui o .sort() organiza os elementos de uma lista, em que "a" representa um registro da compração e "b" da outra. Essa comparação serve pra decidir quem vai ir primeiro
+        historicos.sort((a, b) => {
+
+// Aqui é feito o cálculo de diferença
+            const diferenca = new Date(a.criado_em) - new Date(b.criado_em);
+
+// Caso não haja diferença ele simplesmente retorna o valor da diferença para ordenar os registros
+            if (diferenca !== 0) {
+                return diferenca;
+            }
+
+// Caso 2 ocorr~encias sejam registradas ao mesmo tempo a que tiver o menor ID é aparece primeiro   
+            return a.id - b.id;
+        });
+
+// agora que todos os historicos estão reunidos e ordenados percorreremos cada um deles em que o registro representa o histórico atual e cada registro ganhará uma linha na tabela
+        historicos.forEach(registro => {
+
+// Aqui o tr representa a linha
+            const tr = document.createElement("tr");
+
+            const dataHora = new Date(registro.criado_em);
+
+// transforma a data e hora no formato brasileiro
+            const data = dataHora.toLocaleDateString("pt-BR");
+
+            const hora = dataHora.toLocaleTimeString("pt-BR");
+
+            const colunas = [
+
+                "", // Pedido
+                "", // OdP
+                "", // Despacho
+                "", // Nº do Pallet
+
+                "", // Peso Líquido
+                "", // peso Bruto
+                "", // peso Pallet
+                "", // peso total
+                "", // Op Materiaç
+                "", // Op Tubete
+
+                "", // Cliente
+                "", // Padão
+                "", // Filme
+                "", // Peso Tubete
+                "", // Observações
+
+                "", // Operador
+                "", // Máquina
+                "", // Meta
+
+                registro.odp,
+                registro.numero_pallet,
+                data,
+                hora,
+
+                registro.identificador,
+
+                `${registro.acao} - ${registro.campo_alterado}`,
+                registro.valor_anterior,
+                registro.valor_novo,
+
+                "" // Despachante
+            ];
+
+// Aqui percorreremos cada elemento da lista colunas e em valor é o conteúdo de uma célula
+            colunas.forEach(valor => {
+
+// Pra cada valor criamos uma célula vazia, td representa uma célula
+                const td = document.createElement("td");
+
+// Colocamos o conteúdo dentro da célula, é bom lembrar que ?? faz com que caso valor seja null ou undefined será utilizado "" no lugar
+                td.textContent = valor ?? "";
+
+// adiciona a célula na linha que criamos anteriormente
+                tr.appendChild(td);
+            });
+
+// Adiciona a linha à tabela
+            tabela.appendChild(tr);
+        });
+
     })
-
-// O tr é a linha inteira, enquanto cada td é uma célula dessa linha
-
+    
     .catch(erro => {
         console.error(erro);
         alert("Erro ao carregar os dados.");

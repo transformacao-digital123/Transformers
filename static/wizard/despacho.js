@@ -19,7 +19,7 @@ for (let i = 1; i <= 100; i++) {
 
 let identificadorAtual = null;
 
-function quandoLerQR(texto){
+function quandoLerQR(texto) {
 
     identificadorAtual = texto;
 
@@ -44,13 +44,13 @@ function quandoLerQR(texto){
             cancelar: document.getElementById("cancelar").checked
             })
     })
-    .then(function(resposta){
+    .then(function(resposta) {
 
         console.log("RESPOSTA HTTP: ", resposta);
         return resposta.json();
     })
 
-    .then(function(resposta){
+    .then(function(resposta) {
         console.log("RESPOSTA DO FLASK: ", resposta);
 
         if (!resposta.sucesso){

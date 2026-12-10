@@ -84,6 +84,10 @@ def converter_peso(valor, campo):
     if peso != peso.quantize(Decimal("0.01")):
         raise ValueError(f"O campo {campo} aceita no máximo 2 casas decimais")
 
+# Aqui impede que a digitação ultrapasse o Nº de digitos
+    if peso >= Decimal("100000000"):
+        raise ValueError(f"O campo {campo} não pode ultrapassar 99.999.99,99")
+
     return peso
 
 def converter_op(valor, campo):
@@ -109,7 +113,7 @@ def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
     campos = {
         "peso_liquido": "peso_liquido",
         "peso_bruto": "peso_bruto",
-        "peso_pallet": "peso_pallet",
+        "peso_pallet": "peso_palete",
         "peso_total": "peso_total",
         "op_material": "op_material",
         "op_tubete": "op_tubete"
