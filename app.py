@@ -35,6 +35,7 @@ from servicos.rastreabilidade.despacho import (preencher_despacho, registrar_ou_
 from servicos.entradas.armazenamento import pasta_arquivos
 from servicos.acompanhamento.consultar import consultar_producao
 from servicos.producao.odp import gerar_excel_acompanhamento
+from servicos.rastreabilidade.pesagem import buscar_ordem_no_banco
 from config import Config # Carrega as configurações do config.py
 from extensions import db,migrate
 from models import PeriodoProducao, GrupoProducao, OrdemProducao, PesagemProducao, Pallet, Despacho, HistoricoProducao, LinkUtilizado, PerfilOperacional, Usuario
@@ -369,17 +370,9 @@ def registrar_despacho():
         return {
             "sucesso": False,
             "erro": "Identificador ou número do pallet não informado"
-        }, 404
+        }, 400
 
     try:
-
-        localizacao = localizar_por_identificador(identificador, numero_pallet)
-
-        if localizacao is None:
-            return {
-                "sucesso": False,
-                "erro": "Pallet não encontrado na rastreabilidade"
-            }, 404
 
 # Aqui é feita a consulta no banco de dados
         resultado = registrar_ou_cancelar_despacho(
@@ -404,23 +397,6 @@ def registrar_despacho():
                     "Não foi possível realizar a operação")
             }, 404
 
-        try:
-            preencher_despacho(
-                localizacao["arquivo"],
-                localizacao["aba"],
-                localizacao["linha"],
-                cancelar = cancelar,
-                hora_despacho = resultado.get("hora_despacho")
-            )
-
-            excel_atualizado = True
-
-# Registro de erro caso o banco seja atualizado e o excel não
-        except Exception as erro_excel:
-            excel_atualizado = False
-
-            print(f"Erro ao atualizar o excel: {erro_excel}")
-
         return {
             "sucesso": True,
             "cancelado": resultado.get("cancelado", False),
@@ -428,7 +404,6 @@ def registrar_despacho():
             "novo": resultado.get("novo", False),
             "hora_despacho": resultado.get("hora_despacho", ""),
             "despacho_id": resultado.get("despacho_id"),
-            "excel_atualizado": excel_atualizado,
             "numeroPallet": numero_pallet,
             "identificadorAtual": identificador
         }
@@ -444,49 +419,92 @@ def registrar_despacho():
             "erro": "Erro interno ao registrar despacho"
         }, 500
 
-# @app.route("/registra-despacho", methods = ["POST"])
-
-
 @app.route("/buscar-rastreabilidade",methods = ["POST"])
 def buscar_rastreabilidade_api():
 
 # Transforma os dados recebidos em JSON e transforma em um dicionário python
-    texto = request.get_json()
+    dados = request.get_json(silent = True) or {}
 
-    identificador = texto["identificador"]
+    identificador = dados.get("identificador")
 
-    resultado = consultar_rastreabilidade(identificador)
+    if not identificador:
+        return {
+            "sucesso": False,
+            "erro": "Identificador não encontrado"
+        },400
 
-    if resultado is None:
-        raise RastreabilidadeNaoEncontradaError()
+    try:
+        ordem = buscar_ordem_no_banco(identificador)
 
-    dados = resultado["dados"]
-    localizacao = resultado["localizacao"]
+        if ordem is None:
+            return {
+                "sucesso": False,
+                "erro": "OdP não encontrada"
+            }, 404
 
-    planilha = load_workbook(localizacao["arquivo"], data_only=True)
-    aba = planilha[localizacao["aba"]]
-    linha = localizacao["linha"]
+        grupo = ordem.grupo
+        periodo = grupo.periodo
 
-    op_material = aba[f"I{linha}"].value
-    op_tubete = aba[f"J{linha}"].value
+        op_material = None
+        op_tubete = None
 
-    planilha.close()
+        for pallet in ordem.pallet:
+
+            if pallet.pasagem.op_material is not None:
+                op_material = pallet.pesagem.op_material
+
+            if pallet.pesagem.op_material is not None:
+                op_tubete = pallet.pesagem.op_tubete
+
+            if op_material is not None and op_tubete is not None:
+                break
 
 # Ao dar o último return o Flask sempre irá transformar o texto novamente em string para que ele possa navegar pela rede
-    return {
-          "odp": dados["odp"],
-          "operador": dados["operador"],
-          "maquina": dados["maquina"],
-          "data": dados["data"],
-          "turno": dados["turno"],
-          "cliente": dados["cliente"],
-          "numero_pedido": dados["numero_pedido"],
-          "op_material": op_material,
-          "op_tubete": op_tubete,
-          "arquivo": localizacao["arquivo"],
-          "aba": localizacao["aba"],
-          "linha": localizacao["linha"]
-    }
+        return {
+            "sucesso": True,
+            "odp": ordem.odp,
+            "numero_pedido": ordem.pedido,
+            "cliente": ordem.cliente,
+            "operador": grupo.operador,
+            "maquina": grupo.maquina,
+            "data": periodo.data.strftime("%d%m%Y"),
+            "turno": periodo.turno,
+            "op_material": op_material,
+            "op_tubete": op_tubete
+        }, 200
+
+    except ValueError as erro:
+
+        return {
+            "sucesso": False,
+            "erro": str(erro)
+        }, 400
+
+    except Exception as erro:
+        db.session.rollback()
+        import traceback
+        traceback.print_exc()
+
+        return {
+            "sucesso": False,
+            "erro": "Erro interno ao consultar a rastreabilidade"
+        }, 500
+
+# @app.route("buscar-pesagem", methods = ["POST"])
+# def buscar_pesagem_api():
+
+#     dados = request.get_json(silent = True) or {}
+
+#     identificador = dados.get("identificador")
+#     numero_pallet = dados.get("numero_pallet")
+
+#     if not identificador or numero_pallet is None:
+#         return {
+#             "sucesso": False,
+#             "erro": "Identificador ou número do pallet não encontrados"
+#         }, 400
+
+#     try:
 
 @app.route("/atualizar-rastreabilidade",methods=["POST"])
 def atualizar_rastreabilidade_api():
@@ -526,14 +544,6 @@ def atualizar_rastreabilidade_api():
             "sucesso": False,
             "Erro": str(erro)
         }, 500
-
-#     except Exception:
-
-# # Caso não saibamos retorna uma mensagem de erro genérico
-#         return {
-#             "sucesso": False,
-#             "Erro": "Erro interno ao registrar a pesagem"
-#         }, 500
 
 @app.route("/acompanhamento")
 def acompanhamento():

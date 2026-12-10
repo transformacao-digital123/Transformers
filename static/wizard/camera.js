@@ -37,6 +37,14 @@ function quandoLerQR(texto) {
     .then(function(dados){
         console.log("RESPOSTA DO FLASK:", dados)
 
+        if (!dados.sucesso) {
+            document.getElementById("resultado").innerHTML = `
+            <h2>⚠️ Não foi possível consultar a ocorrência</h2>
+            <p>${dados.erro || "Erro desconhecido"}</p>`;
+
+            return;
+        }
+
         document.getElementById("resultado").innerHTML = `
             <h2>QR encontrado ✓</h2>
 
@@ -94,12 +102,9 @@ function quandoLerQR(texto) {
                 </select>        
             </div>
 
-            <p><strong>📍 Linha:</strong> ${dados.linha}</p>
-
                 <button type="button" onclick ="atualizarRastreabilidade()">
                     Salvar
                 </button>
-
     `;
 
     exibirOPsExistentes(
@@ -133,8 +138,8 @@ function atualizarRastreabilidade(){
         peso_bruto: document.getElementById("peso_bruto").value,
         peso_pallet: document.getElementById("peso_pallet").value,
         peso_total: document.getElementById("peso_total").value,
-        op_material: "1000" + document.getElementById("op_material").value,
-        op_tubete: "1000" + document.getElementById("op_tubete").value,
+        op_material: document.getElementById("material").value ? "1000" + document.getElementById("op_material").value: null,
+        op_tubete: document.getElementById("op_tubete").value ? "1000" + document.getElementById("op_tubete").value: null,
         acao: document.getElementById("acao").value
     };
 
@@ -177,7 +182,7 @@ function atualizarRastreabilidade(){
         console.log("Resposta atualização:", resultado);
 
         document.getElementById("resultado").textContent =
-            resultado.message || "Atualização efetuada com sucesso";
+            resultado.mensagem || "Atualização efetuada com sucesso";
     })
 
     .catch(function(erro){
