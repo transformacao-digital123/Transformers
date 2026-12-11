@@ -63,6 +63,7 @@ def consultar_producao(data, turno):
                         {
                             "id": despacho.id,
                             "data": despacho.data.isoformat(),
+                            "horario": despacho.data.strftime("%H:%M:%S"),
                             "status": despacho.status,
                             "cancelado_em": (
                                 despacho.cancelado_em.isoformat()

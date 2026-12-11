@@ -211,6 +211,32 @@ def validar_ordens(ordens):
 
         combinacoes.add(chave)
 
+def filtrar_odps_existentes(ordens):
+
+# Essa função tem o intuito de fazer a filtragem das ocorrências no banco pra conferir se está repetido pra assim acrescentar novas ocorrências durante o processo
+# Aqui estamos criando uma lista vazia para as novas ordens
+    ordens_novas = []
+
+    for ordem in ordens:
+
+        existente = (
+            OrdemProducao.query
+            .join(GrupoProducao)
+            .join(PeriodoProducao)
+            .filter(
+                PeriodoProducao.data == ordem["data"],
+                PeriodoProducao.turno == ordem["turno"],
+                GrupoProducao.operador == ordem["operador"],
+                GrupoProducao.maquina == ordem["maquina"],
+                OrdemProducao.odp == str(ordem["odp"]).strip()
+            ).first()
+        )
+
+        if existente is None:
+            ordens_novas.append(ordem)
+
+    return ordens_novas
+
 def persistir_programacao(ordens, link_origem):
 
     validar_ordens(ordens)

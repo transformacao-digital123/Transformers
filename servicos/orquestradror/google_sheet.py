@@ -13,11 +13,15 @@ from servicos.interpretacao.identificar_blocos import identificar_blocos
 from servicos.rastreabilidade.rastreabilidade import gerar_identificador,carregar_rastreabilidade
 from servicos.producao.odp import  preencher_odps
 from servicos.etiquetas.etiqueta import preencher_etiqueta
-from servicos.validacao.tratador_erros import RemessaNaoEncontradaError, NenhumaOdpNovaError
+# from servicos.validacao.tratador_erros import RemessaNaoEncontradaError
+from servicos.validacao.tratador_erros import NenhumaOdpNovaError
 from servicos.entradas.armazenamento import pasta_arquivos
-from servicos.producao.acrescentar_remessa import acrescentar_odps_por_remessa
+# from servicos.producao.acrescentar_remessa import acrescentar_odps_por_remessa
 from servicos.etiquetas.gerador_pdf import criar_pdf, adicionar_etiqueta_pdf
-from servicos.persistencia.producao import persistir_programacao
+from servicos.persistencia.producao import (persistir_programacao, filtrar_odps_existentes)
+from servicos.acompanhamento.consultar import consultar_producao
+from servicos.producao.odp import gerar_excel_acompanhamento
+from servicos.entradas.armazenamento import salvar_arquivo
 
 # Aqui o os.path.abspath(__file__) transforma o caminho em absoluto, assim mostra o caminho inteiro com o __file__ sendo usado para encontrar a localização exata do arquivo
 # Por isso aplicamos também o os.path.dirname() para que possamos chegar a pasta raíz do projeto, o 1º os.path.dirname() regride pra só mostrar até a pasta assets, + 1 pra static, e o último pra finalmente chegar em Transformers - Convertedor de arquivos que é a raíz do projeto, assim no CAMINHO_LOGO ele terá a raíz de onde a logo está saindo
@@ -78,61 +82,13 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
 
     if acrescentar:
 
-        primeira_ordem = ordens[0]
+        ordens = filtrar_odps_existentes(ordens)
 
-        data = primeira_ordem["data"].strftime("%d-%m-%Y")
-
-        turno = primeira_ordem["turno"]
-
-# Variável que guarda o nome da remessa caso ela tenha sido gerada
-        nome_remessa = f"{data}_{turno}.xlsx"
-        caminho_remessa = os.path.join(pasta_arquivos(),nome_remessa)
-
-# Se ela não existir, emite um aviso para antes a gerar e depois tentar atualizá-la. Caso contrário apenas seguirá o caminho para atualizar a planilha
-        if not os.path.exists(caminho_remessa):
-            raise RemessaNaoEncontradaError()
-
-# Aqui usamos a função para abrir a planilha
-        planilha_remessa = abrir_planilha(caminho_remessa)
-
-# Aqui pegamos a 1º aba da planilha
-        aba_remessa = planilha_remessa.active
-
-# Aqui a gente criou uma caixa organizadora que está vazia e será usada mais pra frente
-        odps_existentes = set()
-
-# Faz uma ánalise começando da linha 6 e indo até a penúltima linha + 1 
-        for linha in range(6, aba_remessa.max_row + 1):
-
-# Pega  valor de todas as células das OdP's e salva o contúdo em odp
-            odp = aba_remessa[f"D{linha}"].value
-
-# Se odp não estiver vazia ele formata os valores das odps para que se tornem string e que não tenham espaços invisíveis e então adiciona as odp a odps_existentes
-# O pulo do gato é que aqui o set() faz uma filtragem, caso eu mande novamente a mesma odp ela simplesmente a ignora e não a inclui em odps_existentes
-            if odp:
-                odps_existentes.add(str(odp).strip())
-
-        planilha_remessa.close()
-
-        print("ODP's já existem na remessa")
-
-# Passa por cada odp que foi configurada e gurdada em odps_existentes (Aqui está apenas para visualização das ODP, nada além disso)
-        for odp in odps_existentes:
-            print(odp)
-
-# Aqui fazemos a separação das novas OdP's com as antigas o for ordem analisa uma por uma em ordens, que refez a análise de toda aplanilha agora, incluindo com as novas, e guarda em ordem os valores como quando depois de um for ordem in ordens: fazemos nova_ordem.append(ordem)
-# Então é novamente submetido a uma filtragem dentro de um if e então guarda os valores que não estavam em odps_existentes em ordens que então segue viagem e continua seguindo na função onde já é submetido ali em total_ordens
-        ordens = [
-            ordem for ordem in ordens
-            if str(ordem["odp"]).strip() not in odps_existentes
-        ]
-
-# Mensagem de erro para caso coloque o mesmo link pra rodar o programa com o acrescentar ativado mas sem ter incluído novas OdP
-# Funciona da seguinte forma, se for chamado acrescentar e ordens estiver vazio, mostre a mensagem
-        if acrescentar and not ordens:
+        if not ordens:
             raise NenhumaOdpNovaError()
 
-        print("ODP's novas: ")
+        print("OdP's Novas:")
+
         for ordem in ordens:
             print(ordem["odp"])
 
@@ -169,6 +125,24 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
             raise
 
     persistir_programacao(ordens, link)
+
+    if acrescentar:
+
+        primeira_ordem = ordens[0]
+
+        data = primeira_ordem["data"]
+        turno = primeira_ordem["turno"]
+
+        dados_completos = consultar_producao(data, turno)
+
+        caminho_temporario = gerar_excel_acompanhamento(dados_completos, data, turno)
+
+# Variável que guarda o nome da remessa caso ela tenha sido gerada
+        nome_remessa = f"{data.strftime('%d-%m-%Y')}_{turno}.xlsx"
+
+        arquivo_odp = salvar_arquivo(caminho_temporario, nome_remessa)
+
+        os.remove(caminho_temporario)
 
 # Aqui criamos o caminho que será usado pela etiqueta
     caminho_pdf = os.path.join(pasta_arquivos(), "Etiquetas.pdf")
@@ -234,11 +208,9 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
     arquivos.append(caminho_pdf)
 
     if acrescentar:
-        arquivo_odp = acrescentar_odps_por_remessa(caminho_remessa,ordens)
-    else:
         arquivo_odp = preencher_odps(ordens)
 
-    arquivos.append(arquivo_odp)
+        arquivos.append(arquivo_odp)
 
     arquivo_zip = criar_zip(arquivos)
 

@@ -317,6 +317,8 @@ def imprimir_etiquetas():
 
         traceback.print_exc()
 
+        print("ERRO NA ROTA DE IMPRESSÃO:", repr(erro))
+
         mensagem = tratar_erro(erro)
 
         return {
@@ -450,10 +452,13 @@ def buscar_rastreabilidade_api():
 
         for pallet in ordem.pallet:
 
-            if pallet.pasagem.op_material is not None:
-                op_material = pallet.pesagem.op_material
+            if pallet.pesagem is None:
+                continue
 
             if pallet.pesagem.op_material is not None:
+                op_material = pallet.pesagem.op_material
+
+            if pallet.pesagem.op_tubete is not None:
                 op_tubete = pallet.pesagem.op_tubete
 
             if op_material is not None and op_tubete is not None:

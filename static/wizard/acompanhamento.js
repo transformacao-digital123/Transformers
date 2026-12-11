@@ -125,7 +125,7 @@ function carregarDados() {
 
                 item.pedido,
                 item.odp,
-                despachoAtivo?.status ??"", // Aqui diz, se existir um operador ativo pegue seu status, já o operador ?? é chamado de nullish coalescing, cuja sua função é, caso o objeto da esquerda não possua valor ou seja vazio ele é substituído pelo da direita
+                despachoAtivo?.horario ??"", // Aqui diz, se existir um operador ativo pegue seu horario, já o operador ?? é chamado de nullish coalescing, cuja sua função é, caso o objeto da esquerda não possua valor ou seja vazio ele é substituído pelo da direita
                 item.numero_pallet,
 
 // Nesses trechos deixamos o ? pois, como podem certas partes retornarem vazias esse operador evita de dar erro com, nesse caso, retornando null

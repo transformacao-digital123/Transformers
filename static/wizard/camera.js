@@ -60,7 +60,10 @@ function quandoLerQR(texto) {
                 }</p>
             <p><strong>TURNO:</strong> ${dados.turno}</p>
 
-            <br>
+            <div id = "ops_existentes" hidden>
+                <p><strong>OP MATERIAL: </strong><span id = "op_material_exibida"></span></p>
+                <p><strong>OP TUBETE: </strong><span id = "op_tubete_exibida"></span></p>
+            </div>
 
             <input type="hidden" id = "identificador" name = "identificador">
             <br>
@@ -68,7 +71,7 @@ function quandoLerQR(texto) {
             <label for = "numero_pallet">Nº do PALLET: <select id = "numero_pallet" name = "numero_pallet" required><option value = "" disabled>Selecione o pallet</option></select></label>
             <br>
             <br>
-            <label>PESO LÍQUIDO: <input type="text" id = "peso_liquido" name = "peso_liquido" inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8</label>
+            <label>PESO LÍQUIDO: <input type="text" id = "peso_liquido" name = "peso_liquido" inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8></label>
             <br>
             <br>
             <label>PESO BRUTO: <input type="text" id = "peso_bruto" name = "peso_bruto" inputmode = "decimal" oninput = "limitarPeso(this)" maxlength = 8></label>
@@ -85,12 +88,6 @@ function quandoLerQR(texto) {
             <br>
             <label>OP TUBETE: <input type="text" id = "op_tubete" name = "op_tubete" maxlength = "6" minlength = "6" inputmode = "numeric" pattern = "[0-9]{6}" minlength = "6" oninput = "this.value = this.value.replace(/[^0-9]/g,'')"></label><br><br>
 
-            <div id = "ops_existentes" hidden>
-                <p>OP's já preenchidas nessa pesagem: </p>
-                <p>OP MATERIAL: <strong id = "op_material_exibida"></strong></p>
-                <p>OP TUBETE: <strong id = "op_tubete_exibida"></strong></p>
-            </div>
-
             <div class = "item_form">
                 <label for "acao">Ação</label>
                 <select id = "acao" name = "acao">
@@ -101,6 +98,9 @@ function quandoLerQR(texto) {
                     <option value = "retrabalho">Retrabalho</option>
                 </select>        
             </div>
+
+            <br>
+            <br>
 
                 <button type="button" onclick ="atualizarRastreabilidade()">
                     Salvar
@@ -138,7 +138,7 @@ function atualizarRastreabilidade(){
         peso_bruto: document.getElementById("peso_bruto").value,
         peso_pallet: document.getElementById("peso_pallet").value,
         peso_total: document.getElementById("peso_total").value,
-        op_material: document.getElementById("material").value ? "1000" + document.getElementById("op_material").value: null,
+        op_material: document.getElementById("op_material").value ? "1000" + document.getElementById("op_material").value: null,
         op_tubete: document.getElementById("op_tubete").value ? "1000" + document.getElementById("op_tubete").value: null,
         acao: document.getElementById("acao").value
     };
