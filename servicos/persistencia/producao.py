@@ -128,6 +128,10 @@ def obter_ou_criar_link(link):
 
     return registro
 
+# Essa função só retorna true ou False, no caso True se o link já estiver cadastrado
+def link_ja_utilizado(link):
+    return LinkUtilizado.query.filter_by(link = link).first() is not None
+
 # Validação responsável por garantir que não aja duplicidade de ocorrências de ordens de produção
 def validar_ordens(ordens):
 

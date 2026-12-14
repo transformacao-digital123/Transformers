@@ -1,10 +1,8 @@
 from flask import Flask, render_template, request, send_file
-from openpyxl import load_workbook
 import os
 import traceback
 from datetime import datetime
 import uuid
-from sqlalchemy import text
 
 # Aqui rfaz a verificação, a não ser que seja ambiente Windows esse bloco de condição é ignorado
 # Sistema operacional => os.name: Windows = nt; Linux = posix; macOS	= posix
@@ -36,6 +34,8 @@ from servicos.entradas.armazenamento import pasta_arquivos
 from servicos.acompanhamento.consultar import consultar_producao
 from servicos.producao.odp import gerar_excel_acompanhamento
 from servicos.rastreabilidade.pesagem import buscar_ordem_no_banco
+from servicos.persistencia.producao import link_ja_utilizado
+
 from config import Config # Carrega as configurações do config.py
 from extensions import db,migrate
 from models import PeriodoProducao, GrupoProducao, OrdemProducao, PesagemProducao, Pallet, Despacho, HistoricoProducao, LinkUtilizado, PerfilOperacional, Usuario
@@ -52,40 +52,6 @@ db.init_app(app)
 
 # Permite atualizar a estrutura do banco sem precisar recriá-lo
 migrate.init_app(app, db)
-
-@app.route("/teste-banco")
-def teste_banco():
-    try:
-        db.session.execute(text("SELECT 1"))
-        return {"conexão": "sucesso"}
-
-    except Exception as erro:
-        db.session.rollback()
-        return {"conexao": "erro",
-                "detalhes": str(erro)}, 500
-
-@app.route("/teste-periodo")
-def teste_periodo():
-    try:
-        periodo = PeriodoProducao(
-            data = datetime(2026,11,12).date(),
-            turno = "Manhã"
-        )
-
-        db.session.add(periodo)
-        db.session.commit()
-
-        return{
-            "mensagem": "Período cadastrado com sucesso!",
-            "id": periodo.id,
-            "data": str(periodo.data),
-            "turno": periodo.turno
-        }
-
-    except Exception as erro:
-        db.session.rollback()
-        return {"conexao": "erro",
-                "detalhes": str(erro)}, 500
 
 @app.route("/consultar-periodos")
 def consultar_periodos():
@@ -162,50 +128,82 @@ def home():
             link = request.form.get("link")
 
             acrescentar = request.form.get("acrescentar") == "sim"
+
+            # link_utilizado = link_ja_utilizado(link) if link else False
+
+            # print("LINK INFORMADO:", bool(link))
+            # print("LINK JÁ CADASTRADO:", link_utilizado)
+            # print("ACRESCENTAR:", acrescentar)
+                
+            # if link and link_utilizado and not acrescentar:
+
+# Aqui é feita uma verificação tripla, no caso, se existe link, se ele já está cadastrado no banco de dados e se o usuário está com o acrescentar desativado. Caso esses 3 critérios sejam atendidos é exibido a mensagem de erro a seguir
+            if link and link_ja_utilizado(link) and not acrescentar:
+                mensagem = "Este link já foi utilizado"
+
+# Aqui informa a progressão a parar de progredir e emitir uma mensagem de erro ao usuário
+                atualizar_progresso(id_conversao, 0, status = "erro", erro = mensagem)
+
+# Aqui request é a requisição recebida pelo Flask, o headers recebe as informações adicionais enviadas junto com a requisição, .get("X-Requested-With") procura um cabeçalho com o nome X-Requested-With e == "XMLHttpRequest" verifica se o valor indica uma requisição AJAX (Técnica que permite o javascript enviar informações ao servidor sem carregar uma página inteira). Se toda essa condição for atendida...
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+
+# Aqui é exibido o erro ao usuário, geralmente será esse o que será aplicado
+                    return {
+                        "sucesso": False,
+                        "erro": mensagem,
+                    }, 409
+
+# Caso dê algum erro na comunicação com o javascript quyem será responsável por informar o erro ao usuário será o próprio navegador, em que exibirá o erro na página inteira
+                return render_template(
+                    "index.html",
+                    erro = mensagem,
+                    ambiente = AMBIENTE,
+                    id_conversao = id_conversao
+                ), 409
             
 # Esse try e execpt são uma prevenção, caso o usuário envie algum arquivo que não seja correspondente ao que queremos, ele enviará essa mensagem de erro e o programa continuará a funcionar normalmente            
             try:
 
 # Condicionamento para ver se será arquivo ou google sheet
-                    if arquivo:
+                if arquivo:
 
 # Comando, com uma nova "variável arquivo_excel" que puxa do conversor o arquivo já pronto e lapidado e só espera ser chamado para lançado no sistema
-                        arquivo_gerado = converter_pdf(arquivo, id_conversao, acrescentar)
+                    arquivo_gerado = converter_pdf(arquivo, id_conversao, acrescentar)
 
-                    elif link:
-                        arquivo_gerado, etiquetas, pdf_gerado = converter_google_sheets(link, id_conversao, acrescentar)
+                elif link:
+                    arquivo_gerado, etiquetas, pdf_gerado = converter_google_sheets(link, id_conversao, acrescentar)
 
-                        etiquetas_geradas.clear()
-                        etiquetas_geradas.extend(etiquetas)
+                    etiquetas_geradas.clear()
+                    etiquetas_geradas.extend(etiquetas)
 
-                    else:
+                else:
 
-                        mensagem = "Selecione um PDF ou um link do Google-Sheets"
+                    mensagem = "Selecione um PDF ou um link do Google-Sheets"
 
-                        atualizar_progresso(id_conversao,0,status="erro",erro=mensagem)
+                    atualizar_progresso(id_conversao,0,status="erro",erro=mensagem)
 
-                        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                             return {
-                                  "sucesso": False,
-                                  "erro": mensagem
-                                  }, 400
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                            return {
+                                "sucesso": False,
+                                "erro": mensagem
+                                }, 400
 
-                        return render_template("index.html",
-                                               erro = mensagem,
-                                               ambiente = AMBIENTE,
-                                               id_conversao = id_conversao)
+                    return render_template("index.html",
+                                            erro = mensagem,
+                                            ambiente = AMBIENTE,
+                                            id_conversao = id_conversao)
 
 # Aqui Vamos não só gravar o estado atualizado no JSON da conversão como vamos deixar o caminho do arquivo absoluto, se antes estava temporario/resultado.zip, agora ficará algo como C:\\Projetos\\Transformers\\temporario\\resultado.zip
-                    atualizar_progresso(id_conversao,100,status="concluido",
-                                        arquivo = os.path.abspath(arquivo_gerado),
-                                        pdf = os.path.abspath(pdf_gerado) if AMBIENTE != "local" else None)
+                atualizar_progresso(id_conversao,100,status="concluido",
+                                    arquivo = os.path.abspath(arquivo_gerado),
+                                    pdf = os.path.abspath(pdf_gerado) if AMBIENTE != "local" else None)
 
 # Condicionamento para ver se a requisição é AJAX ou não, caso seja, ele retorna um JSON com a mensagem de sucesso, caso contrário, ele retorna o arquivo para download
-                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                        return {"sucesso": True}
-              
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return {"sucesso": True}
+            
 # Ele lança o arquivo no sistema
-                    return send_file(arquivo_gerado)
+                return send_file(arquivo_gerado)
 
             except Exception as erro:
 
@@ -647,4 +645,4 @@ def baixar_acompanhamento():
     return resposta
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host = "0.0.0.0", port = 5001, debug=True)
