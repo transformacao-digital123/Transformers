@@ -4,7 +4,6 @@ from servicos.validacao.exceptions import (
     ClienteNaoEncontradoError,
     PadraoNaoEncontradoerror,
     FilmeNaoEncontradoerror,
-    AbaNaoEncontradaError,
     RemessaNaoEncontradaError,
     NenhumaOdpNovaError,
     NenhumArquivoEncontradoError,
@@ -27,9 +26,6 @@ MENSAGENS = {
 
     FilmeNaoEncontradoerror:    
     "O campo filme não foi encontrado",
-
-    AbaNaoEncontradaError:
-    "A aba solicitada não foi encontrada na planilha",
 
     RemessaNaoEncontradaError:
     "Não existe uma remessa para essa data e turno. Crie uma nova remessa antes de tentar acrescentar ODPs",

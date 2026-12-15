@@ -156,10 +156,6 @@ def validar_ordens(ordens):
 
     for indice, ordem in enumerate(ordens, start = 1):
 
-        print(f"ORDEM {indice}")
-        print("Data:", ordem.get("data"))
-        print("Tipo:", type(ordem.get("data")))
-
 # Percorreo dicionário campos_obrigatorios, com o métoddo .items() acessando simultaneamente a chave e o valor de cada elemento, ex: campo = "data" e nome_campo = "Data", e assim por diante, para cada campo obrigatório, verificando se o valor correspondente está presente na ordem, caso não esteja, é levantada uma exceção com a mensagem de erro apropriada
 
         for campo, nome_campo in campos_obrigatorios.items():
@@ -264,7 +260,7 @@ def persistir_programacao(ordens, link_origem):
 
             for ordem in ordens_grupo:
 
-                odp = obter_ou_criar_odp(ordem, grupo, link)
+                obter_ou_criar_odp(ordem, grupo, link)
 
         db.session.commit()
 

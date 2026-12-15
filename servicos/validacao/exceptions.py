@@ -16,9 +16,6 @@ class FilmeNaoEncontradoerror(Exception):
 class NenhumArquivoSelecionadoError(Exception):
     pass
 
-class AbaNaoEncontradaError(Exception):
-    pass
-
 class RemessaNaoEncontradaError(Exception):
     pass
 

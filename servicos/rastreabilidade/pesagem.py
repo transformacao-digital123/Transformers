@@ -1,9 +1,7 @@
 from decimal import Decimal, InvalidOperation
-from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from models import (OrdemProducao, Pallet, PesagemProducao, HistoricoProducao)
-from servicos.conversao.data import agora
 
 def buscar_ordem_no_banco(identificador):
 

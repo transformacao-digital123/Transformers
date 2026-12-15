@@ -2,13 +2,10 @@ from openpyxl import load_workbook
 from openpyxl.styles import Font, Alignment
 from openpyxl.drawing.image import Image
 import os
-from copy import copy
 import tempfile
 from datetime import datetime
 
-from servicos.validacao.exceptions import AbaNaoEncontradaError
 from servicos.entradas.armazenamento import caminho_arquivo
-from servicos.conversao.data import agora
 
 ALINHAMENTO_PADRAO = Alignment(horizontal="center", vertical="center",wrap_text=True)
 
@@ -16,7 +13,10 @@ FONTE_PADRAO = Font(name="Arial", size=11)
 
 def preencher_odps(ordens, caminho_saida_personalizado = None   ):
 
-    primeira_ordem = ordens[0]
+    if not ordens:
+        raise ValueError("Não existem ordens pra gerar o arquivo")
+
+    primeira_ordem = ordens[0]  
 
     planilha = load_workbook("modelos/OdP's de cada odp.xlsx")
 
@@ -117,9 +117,6 @@ def preencher_odps(ordens, caminho_saida_personalizado = None   ):
 
         odp_anterior = ordem["odp"]
 
-# Lista vazia que armazenará os históricos
-    historicos = []
-
     for ordem in ordens:
 
 # Aqui guarda em historico tudo que foi registrado em historico
@@ -201,227 +198,3 @@ def gerar_excel_acompanhamento(dados, data, turno):
     preencher_odps(ordens, caminho_saida_personalizado=caminho_temporario)
 
     return caminho_temporario
-
-# A partir daqui comerça o trabalho para lidar com o apontamento
-
-def localizar_odp(aba, odp):
-
-# Aqui ele analisará cada linha desde a 1 até o final, mas devido ao python considerar que ele lerá somente até o valor antes do último colocamos o + 1
-    for linha in range(1, aba.max_row + 1):
-
-# Se o valor da célula for igual a odp retornará linha
-        if aba[f"D{linha}"].value == odp:
-            return linha
-
-# Se não retornará nada 
-    return None
-
-def preencher_expedição(aba,odp,numero_pallet,peso_total,peso_liquido,op_material,op_tubete,peso_bruto,peso_pallet):
-
-    linha = localizar_odp(aba,odp)
-
-    if linha is None:
-        print(f"ODP não encontrada: {odp}")
-        return False
-    
-    aba[f'F{linha}'] = numero_pallet
-    aba[f'G{linha}'] = peso_liquido
-    aba[f'H{linha}'] = peso_bruto
-    aba[f'I{linha}'] = peso_pallet
-    aba[f'J{linha}'] = peso_total
-    aba[f'K{linha}'] = op_material
-    aba[f'L{linha}'] = op_tubete
-
-    return True
-
-def localizar_fim_odps(aba):
-
-# É igual a 0 pois caso a planilha esteja vazia, ou seja, não tenha linhas preenchidas, ele retornará 0
-    ultima_linha = 0
-
-# Começa da linha 6 e daí por diante olha todas as linhas preenchidas e soma + 1 pois se não o range fará ele parar de analisar 1 linha antes da última
-    for linha in range(6, aba.max_row + 1):
-
-# Se a ODP ainda estiver preenchida atualiza o valor da ultima_linha,quando retornar vazio,o ultimo valor será o que retornará para a próxima função
-        if aba[f"D{linha}"].value is not None:
-            ultima_linha = linha
-
-    return ultima_linha
-
-def localizar_pallet(aba,identificador,numero_pallet):
-
-    identificador = str(identificador).strip()
-    numero_pallet = str(numero_pallet).strip()
-
-    print("LOCALIZAR PALLET:", repr(numero_pallet))
-
-# Analisa todas as linhas,desde a linha 1 até a última, devido ao + 1
-    for linha in range(1, aba.max_row + 1):
-
-        identificador_linha = aba[f"Y{linha}"].value
-        pallet_linha = aba[f"F{linha}"].value
-
-# Se o identificador_linha for igual ao identificador do QRcode da etiqueta e o Nº do pallet  inserido for igual ao Nº do pallet que já tinha sido inserido antes...
-# Devolve o Nº da linha em que parar
-# Se não retorna None, por não ter achado nada
-        if ( 
-            str(identificador_linha) == str(identificador).strip()
-            and str(pallet_linha) == str(numero_pallet).strip()
-        ):
-
-            print(f"identificado: {identificador}")
-            print(f"pallet: {pallet_linha}")
-            return linha
-
-    return None
-
-def atualizar_odp(caminho_arquivo,nome_aba,linha,identificador,dados):
-
-    planilha = load_workbook(caminho_arquivo)
-
-    if nome_aba not in planilha.sheetnames:
-        raise AbaNaoEncontradaError()
-
-    aba = planilha[nome_aba]
-
-    campos = {
-        "numero_pallet": 'F',
-        "peso_liquido": "G",
-        "peso_bruto": "H",
-        "peso_pallet": "I",
-        "peso_total": "J",
-        "op_material": "K",
-        "op_tubete": "L"
-    }
-# Parte responsável por,caso o mesmo QRcode seja bipado mais de uma vez por possuir mais de um pallet dele
-    numero_pallet = dados.get("numero_pallet")
-    acao = dados.get("acao","pesagem")
-
-# Se a ação for pesagem:
-    if acao == "pesagem":
-
-        linha_existente = localizar_pallet(aba,identificador, numero_pallet)
-
-        if linha_existente:
-            linha = linha_existente
-
-# Se a celula que estou usando não estiver ocupada por nenhum pallet ele seguirá seu caminho
-        elif aba[f"F{linha}"].value not in (None,""):
-
-# Acrescente 1 valor a mais no valor da linha atual
-            linha_nova = linha + 1
-
-# Pegue o valor dessa linha, e adicione uma linha a mais na planilha empurrando todas as outras linhas pra baixo, inclusive a linha original    
-            aba.insert_rows(linha_nova)
-
-# Analisa todas as colunas,desde a coluna 1 até a última, devido ao + 1
-            for coluna in range(1, aba.max_column + 1):
-
-# Pega os valores antigos e atuais das respectivas células respeitando as leis (x,y)
-                origem = aba.cell(linha,coluna)
-                destino = aba.cell(linha_nova,coluna)
-
-# Guarda o valor que estiver em origem em destino
-                destino.value = origem.value
-
-# Se origem tiver alguma formatação de cor, borda, fonte diferente do padrão ele entra no if
-# É uma forma de economizar memória do computador com o python apenas perguntando se ele têm estilos especificados, e não pedindo todos os tipos de estilos posssíveis
-                if origem.has_style:
-
-# Formatação de estilo,incluindo cor, borda, fonte diferente do padrão
-# No _style o _ serve como uma medida de privacidade, é uma forma de garantir que usuários comuns não mexam, ou tentem copiar isso diretamente 
-                    destino._style = copy(origem._style)
-
-# Caso o if se cumpra o resto das condições são cumpridas automaticamente
-# Formato do número (se é texto, moeda, quilos, data)
-                destino.number_format = origem.number_format
-
-# Alinhamento do texto (centralizado, esquerda, direita)   
-                destino.alignment = copy(origem.alignment)
-
-# Estilo do texto (tipo de letra, tamanho, negrito)
-                destino.font = copy(origem.font)
-
-# Cor de fundo da célula
-                destino.fill = copy(origem.fill)
-
-# As linhas de contorno (bordas) da célula
-                destino.border = copy(origem.border)
-
-# Aqui é pra garantir que após o 1° despacho os pallets seguintes não dupliquem o valor do horário do despacho
-            aba[f"E{linha_nova}"] = None
-
-# O valor de linha agora é o valor que antes pertencia só a linha_nova
-            linha = linha_nova
-
-# Esse serve para caso seja o 1º registro desse Pallet, assim ainda usando a linha original normalmente
-        else:
-            pass
-
-# Esse é para caso a ação não seja pesagem
-    else:
-        pass
-
-# Só mudará para True quando algum valor realmente for modificado
-    houve_alteracao = False
-
-# Usa a função para descobrir onde é o fim das odps adicionando 1 para limite
-    inicio = localizar_fim_odps(aba) + 1
-
-# Descobre qual a última linha preenchida e soma 1 para pegar a linha em branco
-    linha_historico = aba.max_row + 1
-
-# Um laço que verifica se a linha anterior na coluna R já possui conteúdo. Se tiver, ele pula para a próxima linha disponível para garantir que o histórico não apague dados antigos.
-# Nesse caso faz sentido o > porque linha_historico será maior que inicio visto que ele terá 1 linha em branco a mais do que ele
-    while linha_historico > inicio and aba[f"U{linha_historico - 1}"]. value is not None:
-        linha_historico += 1
-
-# Item faz uma lista onde campo é a chave e coluna valor
-    for campo,coluna in campos.items():
-
-# O .get() irá procurar se algum dos valores de campo está em dados, se não estiver retornará None
-        novo_valor = dados.get(campo)
-
-# Se o operador não preencheu o campo ou deixou em branco, não altera nada, ele continua
-        if novo_valor in (None,""):
-            continue
-# Acessa a célula exata da aba principal e lê o conteúdo dele através do .value()
-        valor_anterior = aba[f"{coluna}{linha}"].value 
-
-# Se os valores forem iguais o sistema continua, isso evita que o programa gaste processamento alterando valores iguais e acrescentando linhas de histórico inúteis 
-        if str(valor_anterior) == str(novo_valor):
-            continue
-
-# Após passar pela filtragem as células da aba principal recebe o novo valor
-        aba[f"{coluna}{linha}"] = novo_valor
-
-# Serve pra indicar que quando passar pOr ele o flag será alterado, isso é importante pois masi pra frente haverá uma condição que só ocorrerá quando houve_alteracao for True
-        houve_alteracao = True
-
-        aba[f"U{linha_historico}"] = aba[f"D{linha}"].value
-        aba[f"V{linha_historico}"] = aba[f"F{linha}"].value
-        aba[f"W{linha_historico}"] = agora().strftime("%d/%m/%Y")
-        aba[f"X{linha_historico}"] = agora().strftime("%H:%M:%S")
-        aba[f"Y{linha_historico}"] = identificador
-        aba[f"Z{linha_historico}"] = dados.get("acao", "pesagem")
-        aba[f"AA{linha_historico}"] = valor_anterior
-        aba[f"AB{linha_historico}"] = novo_valor
-        aba[f"AC{linha_historico}"] = ""
-
-        for coluna_historico in ["U","V","W","X","Y","Z","AA","AB","AC"]:
-            aba[f"{coluna_historico}{linha_historico}"].font = FONTE_PADRAO
-            aba[f"{coluna_historico}{linha_historico}"].alignment = ALINHAMENTO_PADRAO
-
-# Caso o próximo campo também sofra alteração ele será inserido na linha de baixo, assim as 5 informações serão impressas uma em cima da outra
-        linha_historico += 1
-
-# Se houve_alteracao for True os novos dados da alteração serão salvos no arquivo
-    if houve_alteracao:
-
-        planilha.save(caminho_arquivo)
-
-# Depois disso fecha o arquivo para liberar a memória do computador
-    planilha.close()
-
-# Retorna True se o arquivo foi modificado ou False se nada mudou. Quem chamou a função saberá se houve sucesso na alteração
-    return houve_alteracao
