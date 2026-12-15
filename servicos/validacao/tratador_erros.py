@@ -4,9 +4,6 @@ from servicos.validacao.exceptions import (
     ClienteNaoEncontradoError,
     PadraoNaoEncontradoerror,
     FilmeNaoEncontradoerror,
-    OdpNaoEncontradaError,
-    PlanilhaNaoEncontradaError,
-    PlanilhaCorrompidaError,
     AbaNaoEncontradaError,
     RemessaNaoEncontradaError,
     NenhumaOdpNovaError,
@@ -30,15 +27,6 @@ MENSAGENS = {
 
     FilmeNaoEncontradoerror:    
     "O campo filme não foi encontrado",
-
-    OdpNaoEncontradaError:
-    "O número da ODP não foi encontrado na planilha",
-
-    PlanilhaNaoEncontradaError:
-    "A planilha de rastreabilidade não foi encontrada,\nverifique se ela não está aberta em outra aba",
-
-    PlanilhaCorrompidaError:
-    "A planilha encontrada está corrompida ou não é um arquivo Excel válido",
 
     AbaNaoEncontradaError:
     "A aba solicitada não foi encontrada na planilha",

@@ -1,4 +1,3 @@
-from openpyxl import load_workbook
 from sqlalchemy.exc import IntegrityError
 
 from servicos.conversao.data import agora

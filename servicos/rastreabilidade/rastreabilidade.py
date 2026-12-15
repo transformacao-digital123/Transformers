@@ -1,12 +1,8 @@
 import secrets
-from openpyxl import load_workbook
 import os
 import json
-from zipfile import BadZipFile
 
-from servicos.validacao.exceptions import OdpNaoEncontradaError,PlanilhaNaoEncontradaError,PlanilhaCorrompidaError
 from servicos.entradas.armazenamento import caminho_arquivo
-from servicos.producao.odp import localizar_pallet
 
 def gerar_identificador():
 
@@ -32,76 +28,3 @@ def carregar_rastreabilidade():
 
     with open(caminho, "r", encoding="utf-8") as arquivo:
         return json.load(arquivo)
-
-def buscar_rastreabilidade(identificador):
-
-    rastreabilidade = carregar_rastreabilidade()
-
-    if identificador not in rastreabilidade:
-        return None
-       
-    return rastreabilidade[identificador]
-
-def formatar_data_aba(data):
-
-    data = str(data).replace("/", "").replace("-", "").strip()
-
-    return(
-              data[:2] + "-" +
-              data[2:4] + "-" +
-              data[4:]
-       )
-
-def localizar_aba(dados):
-
-    data = formatar_data_aba(dados["data"])
-
-    turno = dados["turno"]
-
-    nome_arquivo = f"{data}_{turno}.xlsx"
-
-    caminho_saida = caminho_arquivo(nome_arquivo)
-
-    if not os.path.exists(caminho_saida):
-
-        raise PlanilhaNaoEncontradaError()
-
-    try:
-    
-        planilha = load_workbook(caminho_saida)
-
-    except BadZipFile:
-        raise PlanilhaCorrompidaError()
-
-# Aqui fazmos a consulta do dado do pedido e da OdP no rastreabilidade.json
-    pedido_buscando = str(dados.get("numero_pedido") or "").strip()
-    odp_buscando = str(dados.get("odp") or "").strip()
-
-    for aba in planilha.worksheets:
-
-         for linha in range(6, aba.max_row + 1):
-
-            pedido_planilha = str(aba[f"C{linha}"].value or "").strip()
-
-            if pedido_buscando and pedido_planilha == pedido_buscando:
-                return{
-                     "arquivo": caminho_saida,
-                     "aba": aba.title,
-                     "linha": linha      
-                 }
-
-    for aba in planilha.worksheets:
-
-        for linha in range(6, aba.max_row + 1):
-
-            odp_planilha = str(aba[f"D{linha}"].value or "").strip()
-
-            if odp_buscando and odp_planilha == odp_buscando:
-                    print("ODP encontrada na linha:", linha)
-
-                    return {
-                            "arquivo": caminho_saida,
-                            "aba": aba.title,
-                            "linha": linha
-                            }
-    raise OdpNaoEncontradaError()
