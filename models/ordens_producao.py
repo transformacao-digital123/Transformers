@@ -42,4 +42,4 @@ class OrdemProducao(db.Model):
 
     historico = db.relationship("HistoricoProducao", back_populates = "ordem")
 
-    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "odp", name = "uq_ordem_link_grupo_odp"),)
+    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "pedido","odp", name = "uq_ordem_link_grupo_pedido_odp"),)

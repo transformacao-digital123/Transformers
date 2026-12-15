@@ -279,16 +279,18 @@ def interpretar_filme_pol(texto):
 
     pesos = partes[1].split("+")
 
-    for peso in pesos:
-        if len(pesos) > 1:
-            if "G DE FILME" in peso:
-                peso_filme = pesos[0].replace("KG DE FILME", "").replace("G DE FILME", "").strip()
-        else:
-            peso_filme = pesos[0].replace(")", "").strip()
+    peso_filme = ""
+    peso_tubete = ""
 
     if len(pesos) > 1:
-        peso_tubete = pesos[1].replace("KG)", "").replace("G)", "").replace("KG DE TUBETE)", "").replace("G DE TUBETE)", "").replace("G)", "").strip()
+        if "G DE FILME" in pesos[0]:
+            peso_filme = pesos[0].replace("KG DE FILME", "").replace("G DE FILME", "").strip()
+            peso_tubete = pesos[1].replace("KG)", "").replace("G)", "").replace("KG DE TUBETE)", "").replace("G DE TUBETE)", "").replace("G)", "").strip()
+        else:
+            peso_filme = pesos[0].strip()
+            peso_tubete = pesos[1].replace(")", "").strip()
     else:
+        peso_filme = pesos[0].replace(")", "").strip()
         peso_tubete = ""
 
     padrao = f"{parte_padrao} + {peso_filme} + {peso_tubete}"
@@ -461,7 +463,7 @@ def interpretar_filme_ou_pre(texto):
 def selecionar_interpretador(texto, origem):
 
     if origem == "PADRÃO":
-            if texto.count("-") == 3:
+            if texto.count("-") == 3 or texto.count("-") == 2:
                 return interpretar_filme_pol(texto)
             elif texto.count("x") == 2:
                 return interpretar_medidas(texto)

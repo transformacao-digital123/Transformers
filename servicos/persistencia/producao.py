@@ -7,6 +7,7 @@ from models.grupos_producao import GrupoProducao
 from models.ordens_producao import OrdemProducao
 from models.links_utilizados import LinkUtilizado
 from servicos.validacao.exceptions import (OdpDuplicadaError, CampoObrigatorioNaoEncontradoError)
+from servicos.rastreabilidade.buscar_ocorrencia import buscar_ocorrencia
 
 from extensions import db
 
@@ -86,12 +87,13 @@ def obter_ou_criar_grupo(periodo, operador, maquina):
 def obter_ou_criar_odp(ordem, grupo,  link):
 
 # Devemos fazer a busca exclusivamente pelo link, grupo e OdP, pois eles definem cada linha de pedido, se ela não existir pula pro próximo bloco que então a cria para aquele pedido
-# É bom destacar que o motivo de haver essa variável aqui é que, apesar de não ter como link, grupo e OdP se repetir porque cada uma é única, caso venha acontecer posteriormente algum acréscimo de odp na planilha, ele identificará os que já foram constatados e obterá seu valor que já havia sido preenchido e então fará isso até encontrar as novas OdP, que esses sim pularão ao bloco seguinte por retornarem None
-    odp = OrdemProducao.query.filter_by(
-        link_utilizado_id = link.id,
-        grupo_id = grupo.id,
-        odp = ordem["odp"]
-    ).first()
+# É bom destacar que o motivo de haver essa variável aqui é que, apesar de não ter como link, grupo, pedido e OdP se repetir porque cada uma é única, caso venha acontecer posteriormente algum acréscimo de odp na planilha, ele identificará os que já foram constatados e obterá seu valor que já havia sido preenchido e então fará isso até encontrar as novas OdP, que esses sim pularão ao bloco seguinte por retornarem None
+    odp = buscar_ocorrencia(
+        pedido = ordem["numero_pedido"],
+        odp = ordem["odp"],
+        link_id = link.id,
+        grupo_id = grupo.id
+    )
 
     if odp is None:
         odp = OrdemProducao(
