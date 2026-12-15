@@ -28,9 +28,6 @@ class PlanilhaCorrompidaError(Exception):
 class AbaNaoEncontradaError(Exception):
     pass
 
-class RastreabilidadeNaoEncontradaError(Exception):
-    pass
-
 class RemessaNaoEncontradaError(Exception):
     pass
 

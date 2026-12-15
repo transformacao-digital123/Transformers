@@ -164,14 +164,6 @@ def atualizar_pesagem_e_historico(pesagem, ordem, pallet, dados):
 
     return houve_alteracao
 
-def consultar_historico_pallet(pallet_id):
-
-    historico = HistoricoProducao.query.filter_by(pallet_id = pallet_id).order_by(
-        HistoricoProducao.criado_em.asc(),
-        HistoricoProducao.id.asc()).all()
-
-    return historico
-
 def registrar_pesagem_no_banco(dados):
 
     acoes_validas = [

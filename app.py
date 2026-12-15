@@ -24,12 +24,8 @@ from servicos.conversao.conversor import converter_pdf
 from servicos.orquestradror.google_sheet import converter_google_sheets
 from servicos.validacao.tratador_erros import tratar_erro
 from servicos.progresso.progresso import (obter_progresso,atualizar_progresso)
-from servicos.rastreabilidade.consultar_rastreabilidade import consultar_rastreabilidade
-from servicos.rastreabilidade.atualizar_rastreabilidade import atualizar_rastreabilidade
-from servicos.rastreabilidade.rastreabilidade import localizar_por_identificador
-from servicos.rastreabilidade.pesagem import (registrar_pesagem_no_banco, consultar_historico_pallet)
-from servicos.validacao.exceptions import RastreabilidadeNaoEncontradaError
-from servicos.rastreabilidade.despacho import (preencher_despacho, registrar_ou_cancelar_despacho)
+from servicos.rastreabilidade.pesagem import registrar_pesagem_no_banco
+from servicos.rastreabilidade.despacho import  registrar_ou_cancelar_despacho
 from servicos.entradas.armazenamento import pasta_arquivos
 from servicos.acompanhamento.consultar import consultar_producao
 from servicos.producao.odp import gerar_excel_acompanhamento
@@ -128,14 +124,6 @@ def home():
             link = request.form.get("link")
 
             acrescentar = request.form.get("acrescentar") == "sim"
-
-            # link_utilizado = link_ja_utilizado(link) if link else False
-
-            # print("LINK INFORMADO:", bool(link))
-            # print("LINK JÁ CADASTRADO:", link_utilizado)
-            # print("ACRESCENTAR:", acrescentar)
-                
-            # if link and link_utilizado and not acrescentar:
 
 # Aqui é feita uma verificação tripla, no caso, se existe link, se ele já está cadastrado no banco de dados e se o usuário está com o acrescentar desativado. Caso esses 3 critérios sejam atendidos é exibido a mensagem de erro a seguir
             if link and link_ja_utilizado(link) and not acrescentar:

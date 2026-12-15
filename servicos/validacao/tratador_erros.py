@@ -8,7 +8,6 @@ from servicos.validacao.exceptions import (
     PlanilhaNaoEncontradaError,
     PlanilhaCorrompidaError,
     AbaNaoEncontradaError,
-    RastreabilidadeNaoEncontradaError,
     RemessaNaoEncontradaError,
     NenhumaOdpNovaError,
     NenhumArquivoEncontradoError,
@@ -43,9 +42,6 @@ MENSAGENS = {
 
     AbaNaoEncontradaError:
     "A aba solicitada não foi encontrada na planilha",
-
-    RastreabilidadeNaoEncontradaError:
-    "Não foi possível encontrar os dados de rastreabilidade",
 
     RemessaNaoEncontradaError:
     "Não existe uma remessa para essa data e turno. Crie uma nova remessa antes de tentar acrescentar ODPs",

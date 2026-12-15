@@ -114,37 +114,3 @@ def  registrar_ou_cancelar_despacho(identificador, numero_pallet, cancelar = Fal
         "pallet_id": pallet.id,
         "hora_despacho": novo_despacho.data.strftime("%H:%M:%S")
     }
-
-def preencher_despacho(caminho_arquivo, nome_aba, linha,cancelar = False, hora_despacho = None):
-
-    planilha = load_workbook(caminho_arquivo)
-
-    try:
-
-        aba = planilha[nome_aba]
-        celula = aba[f"E{linha}"]
-
-        if cancelar:
-            celula.value = None
-            planilha.save(caminho_arquivo)
-
-            return {
-                "novo": False,
-                "hora_despacho": "",
-                "cancelado": True
-            }
-
-        if hora_despacho is None:
-
-            raise ValueError("Horário do despacho não informado")
-
-        celula.value = hora_despacho
-        planilha.save(caminho_arquivo)
-
-        return {
-            "novo": True,
-            "hora_despacho": hora_despacho,
-            "cancelado": False}
-
-    finally:
-        planilha.close()

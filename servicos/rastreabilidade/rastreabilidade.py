@@ -44,6 +44,8 @@ def buscar_rastreabilidade(identificador):
 
 def formatar_data_aba(data):
 
+    data = str(data).replace("/", "").replace("-", "").strip()
+
     return(
               data[:2] + "-" +
               data[2:4] + "-" +
@@ -69,15 +71,32 @@ def localizar_aba(dados):
         planilha = load_workbook(caminho_saida)
 
     except BadZipFile:
-         raise PlanilhaCorrompidaError()
+        raise PlanilhaCorrompidaError()
 
-    aba = planilha.active
+# Aqui fazmos a consulta do dado do pedido e da OdP no rastreabilidade.json
+    pedido_buscando = str(dados.get("numero_pedido") or "").strip()
+    odp_buscando = str(dados.get("odp") or "").strip()
 
     for aba in planilha.worksheets:
 
-        for linha in range(6, aba.max_row + 1):                
+         for linha in range(6, aba.max_row + 1):
 
-            if str(aba[f"D{linha}"].value).strip() == str(dados["odp"]).strip():
+            pedido_planilha = str(aba[f"C{linha}"].value or "").strip()
+
+            if pedido_buscando and pedido_planilha == pedido_buscando:
+                return{
+                     "arquivo": caminho_saida,
+                     "aba": aba.title,
+                     "linha": linha      
+                 }
+
+    for aba in planilha.worksheets:
+
+        for linha in range(6, aba.max_row + 1):
+
+            odp_planilha = str(aba[f"D{linha}"].value or "").strip()
+
+            if odp_buscando and odp_planilha == odp_buscando:
                     print("ODP encontrada na linha:", linha)
 
                     return {
@@ -86,37 +105,3 @@ def localizar_aba(dados):
                             "linha": linha
                             }
     raise OdpNaoEncontradaError()
-
-# Serve pra localizar se aquela
-def localizar_por_identificador(identificador, numero_pallet):
-
-# Pega o identificador no arquivo json
-    dados = buscar_rastreabilidade(identificador)
-
-# Se estiver vazio acaba ali 
-    if dados is None:
-
-        return None
-
-# Encontra a localização do arquivo e aba    
-    localizacao = localizar_aba(dados)
-
-# Se estiver vazio acaba ali    
-    if localizacao is None:
-
-        return None
-    
-    planilha = load_workbook(localizacao["arquivo"])
-
-    aba = planilha[localizacao["aba"]]
-
-    linha_pallet = localizar_pallet(aba,identificador, numero_pallet)
-
-    planilha.close()
-
-    if linha_pallet is None:
-        return None
-
-    localizacao["linha"] = linha_pallet
-    
-    return localizacao
