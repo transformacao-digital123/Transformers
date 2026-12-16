@@ -89,16 +89,16 @@ def obter_ou_criar_odp(ordem, grupo,  link):
 # Devemos fazer a busca exclusivamente pelo link, grupo e OdP, pois eles definem cada linha de pedido, se ela não existir pula pro próximo bloco que então a cria para aquele pedido
 # É bom destacar que o motivo de haver essa variável aqui é que, apesar de não ter como link, grupo, pedido e OdP se repetir porque cada uma é única, caso venha acontecer posteriormente algum acréscimo de odp na planilha, ele identificará os que já foram constatados e obterá seu valor que já havia sido preenchido e então fará isso até encontrar as novas OdP, que esses sim pularão ao bloco seguinte por retornarem None
     odp = buscar_ocorrencia(
-        pedido = ordem["numero_pedido"],
-        odp = ordem["odp"],
+        pedido = ordem.get("numero_pedido"),
+        odp = ordem.get("odp"),
         link_id = link.id,
         grupo_id = grupo.id
     )
 
     if odp is None:
         odp = OrdemProducao(
-            pedido = ordem["numero_pedido"],
-            odp = ordem["odp"],
+            pedido = ordem.get("numero_pedido"),
+            odp = ordem.get("odp"),
             cliente = ordem["cliente"],
             padrao = ordem["padrao"],
             filme = ordem["filme"],
@@ -138,7 +138,8 @@ def link_ja_utilizado(link):
 def validar_ordens(ordens):
 
 # Aqui o set() é usado pra criar um conjunto vazio, guardando as combinações encontradas
-    combinacoes = set()
+    pedidos = set()
+    odps = set()
 
 # Aqui definimos um dicionário com os campos obrigatórios que devem ser preenchidos na planilha, caso algum deles não seja preenchido, será emitido um alerta de erro
     campos_obrigatorios = {
@@ -146,8 +147,6 @@ def validar_ordens(ordens):
         "turno": "Turno",
         "operador": "Operador",
         "maquina": "Máquina",
-        "numero_pedido": "Número do pedido",
-        "odp": "OdP",
         "cliente": "Cliente",
         "padrao": "Padrão",
         "filme": "Filme",
@@ -168,6 +167,16 @@ def validar_ordens(ordens):
 # A mensagem será exibida se o valor for vazio ou se isinstance(valor, str) vefificar que valor é uma string e valor.strip() remover os espaços em branco do início e do fim da string, ou seja, será considerado erro se aqui for um campo que não contenha valor, somente um espaço vazio assim " " ou ""
             if valor is None or (isinstance(valor, str) and not valor.strip()):
                 raise CampoObrigatorioNaoEncontradoError(f"{nome_campo} não foi informado na ordem {indice} da planilha")
+
+        pedido = ordem.get("numero_pedido")
+        odp = ordem.get("odp")
+
+        pedido = str(pedido).strip() if pedido is not None else ""
+        odp = str(odp).strip() if odp is not None else ""
+
+# Aqui manda a mensagem de erro caso ambos estejam vazios
+        if not pedido and not odp:
+            raise CampoObrigatorioNaoEncontradoError(f"A ordem {indice} precisa ter pelo menos um identificador: Pedido ou OdP")  
 
         if not isinstance(ordem["data"], (date, datetime)):
             raise CampoObrigatorioNaoEncontradoError(f"A data da ordem {indice} da planilha está em um formato inválido")
@@ -202,16 +211,32 @@ def validar_ordens(ordens):
             ordem["data"],
             ordem["turno"],
             ordem["operador"],
-            ordem["maquina"],
-            ordem["odp"]
+            ordem["maquina"]
         )
 
+        if pedido:
+
+# Aqui a razão da vírgula é porque chave é uma tupla, e sem a vírgula pedido seria apenas uma string,mas com isso ambos podem ser juntados pois ambos são tuplas
+            chave_pedido = chave + (pedido,)
+
 # Verifica se aquela combinação já ocorreu, se já é emitido um alerta de erro
-        if chave in combinacoes:
+            if chave_pedido in pedidos:
 
-            raise OdpDuplicadaError(f"A OdP {ordem['odp']} está duplicada na linha {indice} da planilha, verifique se não há duplicidade de OdP")
+                raise OdpDuplicadaError(f"O pedido {pedido} está duplicado "
+                                        f"na linha {indice} da planilha")
+            pedidos.add(chave_pedido)
 
-        combinacoes.add(chave)
+        if odp:
+
+# Aqui a razão da vírgula é porque chave é uma tupla, e sem a vírgula OdP seria apenas uma string,mas com isso ambos podem ser juntados pois ambos são tuplas
+            chave_odp = chave + (odp,)
+
+            if chave_odp in odps:
+
+                raise OdpDuplicadaError(f"A OdP {odp} está duplicada "
+                                        f"na linha {indice} da planilha")
+
+            odps.add(chave_odp)
 
 def filtrar_odps_existentes(ordens, link_origem):
 
