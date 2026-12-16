@@ -92,9 +92,13 @@ def identificar_blocos(aba):
             if isinstance(data, datetime):
                  data = data.date()
 
-            numero_pedido = linha[colunas["PEDIDO"]].value      
+            pedido = linha[colunas["PEDIDO"]].value
+            odp = linha[colunas["OdP"]].value
 
-            if (data is not None and numero_pedido is not None):
+            pedido_preenchido = (pedido is not None and str(pedido).strip() != "")
+            odp_preenchido = (odp is not None and str(odp).strip() != "")
+
+            if data is not None and (pedido_preenchido or odp_preenchido):
 
                 dados = {}
 

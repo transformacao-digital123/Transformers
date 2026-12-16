@@ -8,7 +8,7 @@ class OrdemProducao(db.Model):
 
 # Aqui é string devido a / ou - da OdP
 
-    pedido = db.Column(db.String(20), nullable = False)
+    pedido = db.Column(db.String(20), nullable = True)
 
     odp = db.Column(db.String(20), nullable = True)
 
@@ -42,6 +42,4 @@ class OrdemProducao(db.Model):
 
     historico = db.relationship("HistoricoProducao", back_populates = "ordem")
 
-# Aqui foi feito uma restrição em que um pedido e odp com o mesmo grupo e link não participam de mais de uma ocorrência
-    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "pedido", name = "uq_ordem_link_grupo_pedido"),
-                      db.UniqueConstraint("link_utilizado_id", "grupo_id", "odp", name = "uq_ordem_link_grupo_odp"),)
+    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "odp", name = "uq_ordem_link_grupo_odp"),)
