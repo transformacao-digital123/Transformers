@@ -15,6 +15,11 @@ def buscar_ocorrencia(pedido, odp, grupo_id, link_id):
             raise ValueError("Mais de uma ocorrência encontrada pelo pedido")
 
         if len(ocorrencias) == 1:
+
+            if ocorrencias[0].odp != str(odp).strip():
+                raise ValueError (f"O pedido {pedido} já está associado a OdP"
+                                  f"{ocorrencias[0].odp}, mas foi informado com a OdP {odp}")
+
             return ocorrencias[0]
 
     if odp:

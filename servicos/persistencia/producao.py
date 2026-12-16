@@ -213,7 +213,7 @@ def validar_ordens(ordens):
 
         combinacoes.add(chave)
 
-def filtrar_odps_existentes(ordens):
+def filtrar_odps_existentes(ordens, link_origem):
 
 # Essa função tem o intuito de fazer a filtragem das ocorrências no banco pra conferir se está repetido pra assim acrescentar novas ocorrências durante o processo
 # Aqui estamos criando uma lista vazia para as novas ordens
@@ -221,18 +221,44 @@ def filtrar_odps_existentes(ordens):
 
     for ordem in ordens:
 
-        existente = (
+        consulta = (
             OrdemProducao.query
             .join(GrupoProducao)
             .join(PeriodoProducao)
+            .join(LinkUtilizado)
             .filter(
+                LinkUtilizado.link == link_origem,
                 PeriodoProducao.data == ordem["data"],
                 PeriodoProducao.turno == ordem["turno"],
                 GrupoProducao.operador == ordem["operador"],
-                GrupoProducao.maquina == ordem["maquina"],
+                GrupoProducao.maquina == ordem["maquina"]
+            )
+        )
+
+        existente = consulta.filter(
+            OrdemProducao.pedido == str(ordem["numero_pedido"]).strip()
+        ).first()
+
+        if existente is not None:
+
+# Essa parte é responsável por garantir que o pedido e a OdP estejam todos associados um ao outro tendo combinações únicas
+            if existente.odp != str(ordem["odp"]).strip():
+                raise ValueError(
+                    f"O pedido {ordem['numero_pedido']} já está associado "
+                    f"à OdP {existente.odp}, mas foi informado com a "
+                    f"OdP {ordem['odp']}"
+                )
+        else:
+            existente = consulta.filter(
                 OrdemProducao.odp == str(ordem["odp"]).strip()
             ).first()
-        )
+
+            if existente is not None and existente.pedido != str(ordem["numero_pedido"]).strip():
+                raise ValueError(
+                    f"A OdP {ordem['odp']} já está associada ao pedido "
+                    f"{existente.pedido}, mas foi informada com o pedido "
+                    f"{ordem['numero_pedido']}"
+                )
 
         if existente is None:
             ordens_novas.append(ordem)

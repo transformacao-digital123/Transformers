@@ -82,7 +82,7 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
 
     if acrescentar:
 
-        ordens = filtrar_odps_existentes(ordens)
+        ordens = filtrar_odps_existentes(ordens, link)
 
         if not ordens:
             raise NenhumaOdpNovaError()
