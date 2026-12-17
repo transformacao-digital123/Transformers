@@ -544,22 +544,29 @@ def acompanhamento():
 @app.route("/opcoes-acompanhamento")
 def opcoes_acompanhamento():
 
-# Aqui é pego as datas de periodo e coletadas em ordem decresecente, ou seja, do mais recente ao mais antigo
-    periodos = PeriodoProducao.query.order_by(
-        PeriodoProducao.data.desc()
-    ).all()
+    try:
 
-    opcoes = []
+# Aqui é pego as datas de periodo e coletadas em ordem decresecente, ou seja, do mais recente ao mais antigo
+        periodos = PeriodoProducao.query.order_by(
+            PeriodoProducao.data.desc()
+        ).all()
+
+        opcoes = []
 
 # Aqui é incluído na lista opcoes as datas (está no formato da ido pra que o javascript possa interpretá-lo) e turnos 
-    for periodo in periodos:
-        opcoes.append({
-            "data": periodo.data.isoformat(),
-            "turno": periodo.turno
-        })
+        for periodo in periodos:
+            opcoes.append({
+                "data": periodo.data.isoformat(),
+                "turno": periodo.turno
+            })
 
 # Retorna em um formato que o.json consiga entender para que quem o chamou possa processar os dados
-    return {"periodos": opcoes}
+        return {"periodos": opcoes}
+
+    except Exception:
+        app.logger.exception("ERRO AO CARREGAR OPÇÕES DO ACOMPANHAMENTO")
+
+        return {"erro": "Não foi possível carregar as opções"}, 500
 
 @app.route("/dados-acompanhamento")
 def dados_acompanhamento():
