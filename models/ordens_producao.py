@@ -42,4 +42,7 @@ class OrdemProducao(db.Model):
 
     historico = db.relationship("HistoricoProducao", back_populates = "ordem")
 
-    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "odp", name = "uq_ordem_link_grupo_odp"),)
+    __table_args__ = (db.UniqueConstraint("link_utilizado_id", "grupo_id", "odp", name = "uq_ordem_link_grupo_odp"),
+
+# Aqui 1º vem o índice (cujo nome em extenso serve pra ser puxado quando necessário), depois as colunas indexadas, depois a regra de unicidade (caso ocorra pela 2º vez a mesma combinação de colunas dará um IntegrityError) e por fim o último é um filtro (recurso disponibilizado pelo PostgreSQL) que torna o índice parcial, ou seja, ele só aplica a regra de unicidade quando pedido estiver preenchido e odp vazia, caso contrário, usará a regra aí de cima
+                      db.Index("uq_ordem_link_grupo_pedido_sem_odp", "link_utilizado_id", "grupo_id", "pedido", unique = True, postgresql_where = db.text("pedido IS NOT NULL AND odp IS NULL")),)

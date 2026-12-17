@@ -16,7 +16,7 @@ def identificar_blocos(aba):
 
     MAPEAMENTO = {
         "data": "DATA",
-        "numero_pedido": "PEDIDO",
+        "pedido": "PEDIDO",
         "odp": "OdP",
         "cliente": "CLIENTE",
         "padrao": ["PADRÃO", "LARGURA  X MICRA"]
@@ -137,7 +137,7 @@ def criar_assinatura(ordem):
     campos = (
          "data",
          "turno",
-         "numero_pedido",
+         "pedido",
          "odp",
          "cliente",
          "padrao",

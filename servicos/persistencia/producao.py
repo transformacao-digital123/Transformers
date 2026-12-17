@@ -6,6 +6,8 @@ from models.periodos_producao import PeriodoProducao
 from models.grupos_producao import GrupoProducao
 from models.ordens_producao import OrdemProducao
 from models.links_utilizados import LinkUtilizado
+from models.associacoes_odp import AssociacaoOdP
+
 from servicos.validacao.exceptions import (OdpDuplicadaError, CampoObrigatorioNaoEncontradoError)
 from servicos.rastreabilidade.buscar_ocorrencia import buscar_ocorrencia
 
@@ -86,18 +88,29 @@ def obter_ou_criar_grupo(periodo, operador, maquina):
 
 def obter_ou_criar_odp(ordem, grupo,  link):
 
+# É feito a verificação da asociação entre pedido e OdP
+    associacao = obter_ou_criar_associacao_odp(pedido = ordem.get("pedido"), odp = ordem.get("odp"))
+
+# Aqui caso o valor recebido de pedido esteja vazio mas no banco tenha um valor pra ele, é inserido em ordem["pedido"] o valor que estiver no banco 
+    if associacao and not ordem.get("pedido") and associacao.pedido:
+        ordem["pedido"] = associacao.pedido
+
 # Devemos fazer a busca exclusivamente pelo link, grupo e OdP, pois eles definem cada linha de pedido, se ela não existir pula pro próximo bloco que então a cria para aquele pedido
 # É bom destacar que o motivo de haver essa variável aqui é que, apesar de não ter como link, grupo, pedido e OdP se repetir porque cada uma é única, caso venha acontecer posteriormente algum acréscimo de odp na planilha, ele identificará os que já foram constatados e obterá seu valor que já havia sido preenchido e então fará isso até encontrar as novas OdP, que esses sim pularão ao bloco seguinte por retornarem None
     odp = buscar_ocorrencia(
-        pedido = ordem.get("numero_pedido"),
+        pedido = ordem.get("pedido"),
         odp = ordem.get("odp"),
         link_id = link.id,
         grupo_id = grupo.id
     )
 
+# Se a OdP no banco e pedido recebido pela função contiverem um valor mas buscar_ocorrencia retornar pedido como vazio ele receberá o valor do pedido recebido
+    if odp is not None and ordem.get("pedido") and odp.pedido is None:
+        odp.pedido = ordem["pedido"]
+
     if odp is None:
         odp = OrdemProducao(
-            pedido = ordem.get("numero_pedido"),
+            pedido = ordem.get("pedido"),
             odp = ordem.get("odp"),
             cliente = ordem["cliente"],
             padrao = ordem["padrao"],
@@ -117,6 +130,38 @@ def obter_ou_criar_odp(ordem, grupo,  link):
     ordem["identificador"] = odp.identificador
 
     return odp
+
+def obter_ou_criar_associacao_odp(pedido, odp):
+
+# Se a OdP estiver vazio não retorna nada, ou seja, não existe associação pra registrar
+    if not odp:
+        return None
+
+# Caso a OdP esteja preenchida aqui é feito a busca no banco de dados
+    associacao = AssociacaoOdP.query.filter_by(odp = odp).first()
+
+# Se a OdP ainda não estiver cadastrada, cria a associação
+    if associacao is None:
+
+        associacao = AssociacaoOdP(odp = odp, pedido = pedido)
+
+# Cadastra o valor que associação contiver
+        db.session.add(associacao)
+        db.session.flush()
+
+# Se a OdP já estiver cadastrada
+    else:
+
+# Verifica se a OdP já pertence a outro pedido, em que verifica tanto se o pedido recebido quanto do banco estão preenchidos cvom algum valor e se ambos são diferentes, caso sim é emitido uma mensagem de erro
+        if pedido and associacao.pedido and associacao.pedido != pedido:
+            raise ValueError(f"A OdP {odp} já está associada ao pedido "
+                             f"{associacao.pedido}, mas foi informada com o pedido {pedido}")
+
+# Caso sejam iguais, caso nenum deles esteja vazio é inserido o valor de pedido em associação
+        if pedido and associacao.pedido is None:
+            associacao.pedido = pedido
+
+    return associacao
 
 def obter_ou_criar_link(link):
 
@@ -138,7 +183,6 @@ def link_ja_utilizado(link):
 def validar_ordens(ordens):
 
 # Aqui o set() é usado pra criar um conjunto vazio, guardando as combinações encontradas
-    pedidos = set()
     odps = set()
 
 # Aqui definimos um dicionário com os campos obrigatórios que devem ser preenchidos na planilha, caso algum deles não seja preenchido, será emitido um alerta de erro
@@ -168,11 +212,16 @@ def validar_ordens(ordens):
             if valor is None or (isinstance(valor, str) and not valor.strip()):
                 raise CampoObrigatorioNaoEncontradoError(f"{nome_campo} não foi informado na ordem {indice} da planilha")
 
-        pedido = ordem.get("numero_pedido")
+# Aqui usamos .get() poi caso não encontre nada não dará erro, mas sim retornará None
+        pedido = ordem.get("pedido")
         odp = ordem.get("odp")
 
         pedido = str(pedido).strip() if pedido is not None else ""
         odp = str(odp).strip() if odp is not None else ""
+
+# Aqui serve pra atualizar a chave no dicionário com o valor convertido
+        ordem["pedido"] = pedido or None
+        ordem["odp"] = odp or None
 
 # Aqui manda a mensagem de erro caso ambos estejam vazios
         if not pedido and not odp:
@@ -214,23 +263,12 @@ def validar_ordens(ordens):
             ordem["maquina"]
         )
 
-        if pedido:
-
-# Aqui a razão da vírgula é porque chave é uma tupla, e sem a vírgula pedido seria apenas uma string,mas com isso ambos podem ser juntados pois ambos são tuplas
-            chave_pedido = chave + (pedido,)
-
-# Verifica se aquela combinação já ocorreu, se já é emitido um alerta de erro
-            if chave_pedido in pedidos:
-
-                raise OdpDuplicadaError(f"O pedido {pedido} está duplicado "
-                                        f"na linha {indice} da planilha")
-            pedidos.add(chave_pedido)
-
         if odp:
 
 # Aqui a razão da vírgula é porque chave é uma tupla, e sem a vírgula OdP seria apenas uma string,mas com isso ambos podem ser juntados pois ambos são tuplas
             chave_odp = chave + (odp,)
 
+# Verifica se aquela combinação já ocorreu, se já é emitido um alerta de erro
             if chave_odp in odps:
 
                 raise OdpDuplicadaError(f"A OdP {odp} está duplicada "
@@ -246,6 +284,34 @@ def filtrar_odps_existentes(ordens, link_origem):
 
     for ordem in ordens:
 
+# Aqui é fieto a busca deles no dicionário ordem
+        pedido = ordem.get("pedido")
+        odp = ordem.get("odp")
+
+# Transforma em string e retira os espaços vazios, se eles não contiverem valor retornanão None
+        pedido = str(pedido).strip() if pedido is not None else None
+        odp = str(odp).strip() if odp is not None else None
+
+# Aqui retornará o 1º valor verdadeiro, se retornaram um valor falso como "" a chave receberá None, caso contrário, se estiver preenchido, retorna o valor correto
+        pedido = pedido or None
+        odp = odp or None
+
+        associacao = None
+
+# Aqui começamos fazendo uma busca pela OdP na tabela de associações
+        if odp:
+            associacao = AssociacaoOdP.query.filter_by(odp = odp).first()
+
+# Aqui faz uma vwerificação se está tudo de acordo com os 3 primeiros parâmetros e também verifica se o valor recebido de pedido e o valor que está no banco são o mesmo, caso contrário essa mensagem de erro é emitida
+            if associacao and pedido and associacao.pedido and associacao.pedido != pedido:
+                raise ValueError(f"A OdP {odp} já está associada ao pedido "
+                                 f"{associacao.pedido}, mas foi informada com o pedido {pedido}")
+
+# Aqui caso haja valor no banco mas não tenha sido recebido o valor do pedido é posto em pedido o valor que está no banco e esse mesmo valor é posto no dicionário ordem
+            if associacao and not pedido and associacao.pedido:
+                pedido = associacao.pedido
+                ordem["pedido"] = pedido
+
         consulta = (
             OrdemProducao.query
             .join(GrupoProducao)
@@ -260,33 +326,35 @@ def filtrar_odps_existentes(ordens, link_origem):
             )
         )
 
-        existente = consulta.filter(
-            OrdemProducao.pedido == str(ordem["numero_pedido"]).strip()
-        ).first()
+        if odp:
 
-        if existente is not None:
+# Aqui é feita uma busca no banco pela OdP
+            existente = consulta.filter(OrdemProducao.odp == odp).first()
 
-# Essa parte é responsável por garantir que o pedido e a OdP estejam todos associados um ao outro tendo combinações únicas
-            if existente.odp != str(ordem["odp"]).strip():
-                raise ValueError(
-                    f"O pedido {ordem['numero_pedido']} já está associado "
-                    f"à OdP {existente.odp}, mas foi informado com a "
-                    f"OdP {ordem['odp']}"
-                )
+# Se existente não estiver vazia
+            if existente is not None:
+
+# Se existente e pedido estão com algum valor e um é diferente do outro retorna um erro
+                if pedido and existente.pedido and existente.pedido != pedido:
+                    raise ValueError(f"A OdP {odp} já está associada ao pedido "
+                                    f"{existente.pedido}, mas foi informada com o pedido {pedido}")
+
+# Se o pedido recebido possui valor e o pedido do banco está vazio, o pedido do banco receberá o valor do pedido recebido
+                if pedido and existente.pedido is None:
+                    existente.pedido = pedido
+
+            else:
+                ordens_novas.append(ordem)
+
+# caso não haja OdP
         else:
-            existente = consulta.filter(
-                OrdemProducao.odp == str(ordem["odp"]).strip()
-            ).first()
 
-            if existente is not None and existente.pedido != str(ordem["numero_pedido"]).strip():
-                raise ValueError(
-                    f"A OdP {ordem['odp']} já está associada ao pedido "
-                    f"{existente.pedido}, mas foi informada com o pedido "
-                    f"{ordem['numero_pedido']}"
-                )
+# A busca feita é pelo pedido, considerando qu OdP está vazio
+            existente = consulta.filter(OrdemProducao.pedido == pedido, OrdemProducao.odp.is_(None)).first()
 
-        if existente is None:
-            ordens_novas.append(ordem)
+# Se pedido não for achado no banco ele deve ser novo, logo é adicionado a lista
+            if existente is None:
+                ordens_novas.append(ordem)
 
     return ordens_novas
 

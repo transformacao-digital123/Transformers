@@ -63,7 +63,7 @@ def preencher_odps(ordens, caminho_saida_personalizado = None   ):
         if odp_anterior is not None and ordem["odp"] != odp_anterior:
             linha += 1
 
-        aba[f"C{linha}"] = ordem.get("numero_pedido", ordem.get("pedido", ""))
+        aba[f"C{linha}"] = ordem.get("pedido", ordem.get("pedido", ""))
         aba[f"D{linha}"] = ordem["odp"]
 
 # Dados de pesagem
@@ -184,7 +184,7 @@ def gerar_excel_acompanhamento(dados, data, turno):
         ordem["turno"] = turno
 
 # Aqui acrescentamos apenas pra adaptar seus nomes, que no banco de dados seus nomes são diferentes
-        ordem["numero_pedido"] = ordem.get("pedido")
+        ordem["pedido"] = ordem.get("pedido")
         ordem["observacao"] = ordem.get("observacoes", "")
 
         ordens.append(ordem)

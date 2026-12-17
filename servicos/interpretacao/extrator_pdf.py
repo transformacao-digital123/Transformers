@@ -47,9 +47,10 @@ def pegar_numero_pedido(linhas):
             posicao = linha.find("Pedido de Venda")
             inicio = posicao + len("Pedido de Venda ")
 
-            numero_pedido = linha[inicio:]
+            pedido = linha[inicio:]
 
-            return numero_pedido
+            return pedido
+        
     raise NumeroPedidoNaoEncontrado()
         
 def pegar_filme(linhas):
@@ -124,7 +125,7 @@ def processar_pdf(arquivo):
 # Dados do PDF
                     data = pegar_data(linhas)
 
-                    numero_pedido = pegar_numero_pedido(linhas)
+                    pedido = pegar_numero_pedido(linhas)
 
                     cliente = pegar_cliente(linhas)
                     
@@ -136,7 +137,7 @@ def processar_pdf(arquivo):
 
                     dados = {
                                 "data": data,
-                                "numero_pedido": numero_pedido,
+                                "pedido": pedido,
                                 "cliente": cliente,
                                 "padrao": padrao,
                                 "filme": filme,

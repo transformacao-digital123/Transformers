@@ -7,7 +7,7 @@ from servicos.conversao.data import agora
 
 CELULAS = {
     "data": "B3",
-    "numero_pedido": "B4",
+    "pedido": "B4",
     "cliente": "B6",
     "padrao": "B7",
     "filme": "B8",
@@ -23,7 +23,7 @@ FONTE_PADRAO = Font(name="Aptos Narrow",
 
 FONTES = {
     "data": FONTE_PADRAO,
-    "numero_pedido": FONTE_PADRAO,
+    "pedido": FONTE_PADRAO,
     "cliente": FONTE_PADRAO,
     "padrao": FONTE_PADRAO,
     "filme": FONTE_PADRAO,
@@ -38,7 +38,7 @@ ALINHAMENTOS_PADRAO = Alignment(horizontal="center", vertical= "center")
 
 ALINHAMENTOS = {
     "data": ALINHAMENTOS_PADRAO,
-    "numero_pedido": ALINHAMENTOS_PADRAO,
+    "pedido": ALINHAMENTOS_PADRAO,
     "cliente": Alignment(horizontal="center", vertical= "center",wrap_text=True),
     "padrao": ALINHAMENTOS_PADRAO,
     "filme": ALINHAMENTOS_PADRAO,
@@ -82,7 +82,7 @@ def preencher_planilha(dados, indice, origem="pdf"):
     if dados.get("odp"):
         identificador = str(dados["odp"]).strip().replace("/","-")
     else:
-        identificador = str(dados["numero_pedido"]).strip().replace("/", "-")
+        identificador = str(dados["pedido"]).strip().replace("/", "-")
 
     if origem == "pdf":
 

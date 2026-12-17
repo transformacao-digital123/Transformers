@@ -10,3 +10,4 @@ from .historicos_producao import HistoricoProducao
 from .links_utilizados import LinkUtilizado
 from .perfis_operacionais import PerfilOperacional
 from .usuarios import Usuario
+from .associacoes_odp import AssociacaoOdP

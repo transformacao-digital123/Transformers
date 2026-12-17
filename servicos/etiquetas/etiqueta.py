@@ -16,7 +16,7 @@ def preencher_etiqueta(ordem,rastreabilidade,numero_etiquetas,total_etiquetas):
 
         dados_identificador = {
                 "odp": ordem["odp"],
-                "numero_pedido": ordem["numero_pedido"],
+                "pedido": ordem["pedido"],
                 "cliente": ordem["cliente"],
                 "operador": ordem["operador"],
                 "maquina": ordem["maquina"],

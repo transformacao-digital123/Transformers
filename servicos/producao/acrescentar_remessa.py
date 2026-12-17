@@ -35,7 +35,7 @@ def acrescentar_odps_por_remessa(caminho_remessa,ordens):
 
     for ordem in ordens:
 
-        aba[f"C{linha}"] = ordem["numero_pedido"]
+        aba[f"C{linha}"] = ordem["pedido"]
         aba[f"D{linha}"] = ordem["odp"]
 
 # Despachamento

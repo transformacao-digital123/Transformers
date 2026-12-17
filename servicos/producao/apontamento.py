@@ -75,7 +75,7 @@ def preencher_apontamento(caminho_modelo,operador,ordens_operador):
     aba["Q2"].alignment = ALINHAMENTO_PADRAO
 
     for ordem in ordens_operador:
-        aba[f"A{linha}"] = ordem["numero_pedido"]
+        aba[f"A{linha}"] = ordem["pedido"]
         aba[f"B{linha}"] = ordem["odp"]
         aba[f"C{linha}"] = ordem["cliente"]
         aba[f"E{linha}"] = ordem["padrao"]

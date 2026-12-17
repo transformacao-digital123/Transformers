@@ -34,7 +34,7 @@ from servicos.persistencia.producao import link_ja_utilizado
 
 from config import Config # Carrega as configurações do config.py
 from extensions import db,migrate
-from models import PeriodoProducao, GrupoProducao, OrdemProducao, PesagemProducao, Pallet, Despacho, HistoricoProducao, LinkUtilizado, PerfilOperacional, Usuario
+from models import PeriodoProducao, GrupoProducao, OrdemProducao, PesagemProducao, Pallet, Despacho, HistoricoProducao, LinkUtilizado, PerfilOperacional, Usuario, AssociacaoOdP
 
 AMBIENTE = os.getenv("AMBIENTE","local")
 
@@ -454,7 +454,7 @@ def buscar_rastreabilidade_api():
         return {
             "sucesso": True,
             "odp": ordem.odp,
-            "numero_pedido": ordem.pedido,
+            "pedido": ordem.pedido,
             "cliente": ordem.cliente,
             "operador": grupo.operador,
             "maquina": grupo.maquina,

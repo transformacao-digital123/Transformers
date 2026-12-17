@@ -49,7 +49,7 @@ function quandoLerQR(texto) {
             <h2>QR encontrado ✓</h2>
 
             <p><strong>ODP:</strong> ${dados.odp}</p>
-            <p><strong>Nº do PEDIDO:</strong> ${dados.numero_pedido}</p>
+            <p><strong>Nº do PEDIDO:</strong> ${dados.pedido}</p>
             <p><strong>Cliente:</strong> ${dados.cliente}</p>
             <p><strong>OPERADOR:</strong> ${dados.operador}</p>
             <p><strong>MAQUINA:</strong> ${dados.maquina}</p>
