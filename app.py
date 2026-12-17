@@ -68,10 +68,16 @@ def diagnostico_migracao():
             "migracao_atual": resultado
         })
 
-    except Exception:
+    except Exception as erro:
         current_app.logger.exception(
             "ERRO AO CONSULTAR MIGRACAO"
         )
+
+        print(
+            f"DETALHE DO ERRO: {type(erro).__name__}: {erro}",
+            flush=True
+        )
+
         return jsonify({
             "status": "erro",
             "mensagem": "Não foi possível consultar a migração."
