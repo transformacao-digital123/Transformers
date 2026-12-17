@@ -49,6 +49,34 @@ db.init_app(app)
 # Permite atualizar a estrutura do banco sem precisar recriá-lo
 migrate.init_app(app, db)
 
+from flask import jsonify
+from flask_migrate import current
+
+@app.route("/diagnostico-migracao")
+def diagnostico_migracao():
+    from flask import current_app
+    from sqlalchemy import text
+    from extensions import db
+
+    try:
+        resultado = db.session.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+
+        return jsonify({
+            "status": "sucesso",
+            "migracao_atual": resultado
+        })
+
+    except Exception:
+        current_app.logger.exception(
+            "ERRO AO CONSULTAR MIGRACAO"
+        )
+        return jsonify({
+            "status": "erro",
+            "mensagem": "Não foi possível consultar a migração."
+        }), 500
+
 @app.route("/consultar-periodos")
 def consultar_periodos():
     try:
@@ -480,22 +508,6 @@ def buscar_rastreabilidade_api():
             "sucesso": False,
             "erro": "Erro interno ao consultar a rastreabilidade"
         }, 500
-
-# @app.route("buscar-pesagem", methods = ["POST"])
-# def buscar_pesagem_api():
-
-#     dados = request.get_json(silent = True) or {}
-
-#     identificador = dados.get("identificador")
-#     numero_pallet = dados.get("numero_pallet")
-
-#     if not identificador or numero_pallet is None:
-#         return {
-#             "sucesso": False,
-#             "erro": "Identificador ou número do pallet não encontrados"
-#         }, 400
-
-#     try:
 
 @app.route("/atualizar-rastreabilidade",methods=["POST"])
 def atualizar_rastreabilidade_api():
