@@ -92,7 +92,7 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
             salvar_alterações() # Aqui, mesmo que não haja ordens novas as alterações serão salvas antes de dar o erro
 
             print("ASSOCIAÇÕES SALVAS")
-            
+
             raise NenhumaOdpNovaError()
 
         print("OdP's Novas:")
@@ -167,7 +167,8 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
     contadores_etiquetas = {}
 
     for ordem in ordens:
-        chave = f"{ordem['odp']}_{ordem['operador']}"
+        identificador_ordem = ordem.get("pedido") or ordem.get("odp")
+        chave = f"{identificador_ordem}_{ordem['operador']}"
         contadores_etiquetas[chave] = contadores_etiquetas.get(chave, 0) + 1
 
     sequencia_etiquetas ={}
@@ -181,7 +182,8 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
 
         for ordem in ordens_operador:
 
-            chave = f"{ordem['odp']}_{ordem['operador']}"
+            identificador_ordem = ordem.get("pedido") or ordem.get("odp")
+            chave = f"{identificador_ordem}_{ordem['operador']}"
 
             if chave not in sequencia_etiquetas:
                 sequencia_etiquetas[chave] = 1
@@ -202,8 +204,12 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
 # Aqui è feito a separação de página, finalizando uma págimna para que a próxima possa ser iniciada
                 pdf.showPage()
 
+            identificador_ordem = ordem.get("pedido") or ordem.get("odp")
+
+            rotulo_identificador = "Pedido:" if ordem.get("pedido") else "OdP:"
+
 # Aqui estamos chamando a função que irá fazer o desenho da etiqueta PDF quando clicar em imprimir pelo Render
-            adicionar_etiqueta_pdf(pdf, caminho_qr, CAMINHO_LOGO,ordem["odp"], ordem["operador"], ordem["maquina"], ordem["data"].strftime("%d/%m/%Y"), ordem["cliente"])
+            adicionar_etiqueta_pdf(pdf, caminho_qr, CAMINHO_LOGO,identificador_ordem, rotulo_identificador, ordem["operador"], ordem["maquina"], ordem["data"].strftime("%d/%m/%Y"), ordem["cliente"])
 
             primeira_etiqueta = False
 

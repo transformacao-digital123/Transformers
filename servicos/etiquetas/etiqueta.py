@@ -14,6 +14,8 @@ def preencher_etiqueta(ordem,rastreabilidade,numero_etiquetas,total_etiquetas):
 
         identificador = ordem["identificador"]
 
+        identificador_ordem = ordem.get("pedido") or ordem.get("odp")
+
         dados_identificador = {
                 "odp": ordem["odp"],
                 "pedido": ordem["pedido"],
@@ -33,7 +35,13 @@ def preencher_etiqueta(ordem,rastreabilidade,numero_etiquetas,total_etiquetas):
 # Abre na 1º aba do arquivo
         aba = planilha.active
 
-        aba["C6"] = ordem["odp"]
+# Aqui serve pra alterar o nome da chave da etiqueta dependendo se for pedido ou OdP
+        if ordem.get("pedido"):
+                aba["B6"] = "Pedido:"
+        else:
+                aba["B6"] = "OdP:"
+
+        aba["C6"] = identificador_ordem
         aba["C6"].font = FONTE_PADRAO
         aba["C6"].alignment = ALINHAMENTO_PADRAO
 
@@ -58,7 +66,7 @@ def preencher_etiqueta(ordem,rastreabilidade,numero_etiquetas,total_etiquetas):
         texto_qr = identificador
 
 # Usa a função Gerar_qrcode para gerar o caminho da imagem PNG do QRcode. A odp aí é apenas pq a função gerar-qrcode exige esses 2 parâmetros
-        caminho_qr = gerar_qrcode(texto_qr,ordem["odp"],ordem["operador"])
+        caminho_qr = gerar_qrcode(texto_qr,identificador_ordem,ordem["operador"])
 
 # Cria um objeto que pode ser inserido na planilha
         qr = Image(caminho_qr)
@@ -70,15 +78,15 @@ def preencher_etiqueta(ordem,rastreabilidade,numero_etiquetas,total_etiquetas):
 # Adiciona a imagem começando na célula especificada
         aba.add_image(qr,"B12")
 
-        odp_limpo = ordem["odp"].strip().replace("/","-")
+        identificador_limpo = identificador_ordem.strip().replace("/","-")
 
         operario = ordem["operador"].strip()
 
 # Camiho da saída do nvo arquivo das etiqueta
         if total_etiquetas > 1:
-                caminho = f"Etiqueta_{odp_limpo}_{operario}_Nº{numero_etiquetas}.xlsx"
+                caminho = f"Etiqueta_{identificador_limpo}_{operario}_Nº{numero_etiquetas}.xlsx"
         else:
-                caminho = f"Etiqueta_{odp_limpo}_{operario}.xlsx"
+                caminho = f"Etiqueta_{identificador_limpo}_{operario}.xlsx"
 
         caminho_saida = os.path.join(pasta_arquivos(), caminho)
 

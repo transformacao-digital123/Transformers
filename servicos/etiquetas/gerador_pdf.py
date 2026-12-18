@@ -28,7 +28,7 @@ def criar_pdf(caminho_pdf):
 
     return pdf
 
-def adicionar_etiqueta_pdf(pdf, caminho_qrcode, caminho_logo, odp, operador, maquina, data, cliente):
+def adicionar_etiqueta_pdf(pdf, caminho_qrcode, caminho_logo, identificador_ordem, rotulo_identificador, operador, maquina, data, cliente):
 
 # Aqui está convertendo centímetro pra pontos, unidade de medida do ReportLab
     largura_pagina = 10.73 * 72 / 2.54
@@ -91,7 +91,7 @@ def adicionar_etiqueta_pdf(pdf, caminho_qrcode, caminho_logo, odp, operador, maq
         pdf.line(x_tabela, y, x_tabela + largura_tabela, y)
 
     campos = [
-        ("OdP:", odp),
+        (f"{rotulo_identificador}:", {identificador_ordem}),
         ("Operador:", operador),
         ("Máquina:", maquina),
         ("Data:", data),
@@ -160,34 +160,5 @@ if __name__ == "__main__":
 # Cria o documento com as dimensões especificadas
     pdf = criar_pdf("temporario/Etiquetas.pdf")
 
-# Pega o documento criado e desenha a etiqueta dele
-    adicionar_etiqueta_pdf(pdf,
-                        "temporario/imagens/imagem_1.png",
-                        "temporario/imagens/imagem_2.png",
-                        "26/02299",
-                        "Mateus",
-                        12,
-                        "16/07/2026",
-                        "SENIR")
-
 # Pega o documento completo
     pdf.save()
-    #     print(f"Imagem: {i}")
-    #     print(f"Tamanho: {len(dados)} bytes")
-    #     print(f"Posição: {imagem.anchor._from.col}, {imagem.anchor._from.row}")
-    #     print(f"Dimensões: {imagem.width} x {imagem.height}")
-
-    # print(f"\nCONFIGURAÇÃO DA PÁGINA")
-
-    # print(f"Orientação: {aba.page_setup.orientation}")
-    # print(f"Papel: {aba.page_setup.paperSize}")
-    # print(f"Área de impressão: {aba.print_area}")
-
-    # print(f'\nDIMENSÕES DAS COLUNAS')
-    # for coluna, dimensao in aba.column_dimensions.items():
-    #     print(coluna, dimensao.width)
-
-    # print(f"\nALTURA DAS LINHAS")
-
-    # for linha,dimensao in aba.row_dimensions.items():
-    #     print(linha,dimensao.height)

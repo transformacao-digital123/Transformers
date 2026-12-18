@@ -4,17 +4,17 @@ import os
 from servicos.entradas.armazenamento import pasta_arquivos
 
 # O texto servirá como parâmetro no lugar de texto_qr onde ODP, data, turno e operador são parâmetros obrigatórios pois são eles que nos ajudarão a encontrar o caminho até ao arquivo, aba e linha onde está nossa odp
-def gerar_qrcode(texto,odp,operador):
+def gerar_qrcode(texto,identificador_ordem,operador):
 
 # Pegue o conteúdo recebido em odp e transforme-o em uma imagem de QR Code.
         qr = qrcode.make(texto)
 
-        odp_limpo = odp.strip().replace("/","-")
+        identificador_limpo = identificador_ordem.strip().replace("/","-")
 
         operario = operador.strip()
 
  # Aqui você aproveitou a própria ODP para criar um nome único para a imagem       
-        nome = f"QR_{odp_limpo}_{operario}.png"
+        nome = f"QR_{identificador_limpo}_{operario}.png"
 
         caminho = os.path.join(pasta_arquivos(), nome)
 
