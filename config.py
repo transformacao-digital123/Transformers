@@ -18,7 +18,7 @@ class Config:
     }
 
 # Procura a conexão no ambiente, se não encontrar utiliza a conexão local
-    SQLALCHEMY_DATABASE_URI = bancos.getenv(ambiente_banco)
+    SQLALCHEMY_DATABASE_URI = bancos.get(ambiente_banco)
 
     if ambiente_banco not in bancos:
         raise RuntimeError(f"Ambiente de banco inválido: {ambiente_banco}")
