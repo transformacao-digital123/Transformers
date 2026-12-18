@@ -9,7 +9,7 @@ class Config:
 # Evita um mecanismo de monitoramento desnecessário
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    ambiente_banco = os.getenv("AMBIENTE_BANCO", "local").lower()
+    ambiente_banco = os.get("AMBIENTE_BANCO", "local").lower()
 
     bancos = {
         "local": os.getenv("DATABASE_URL"),
