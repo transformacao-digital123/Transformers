@@ -49,40 +49,6 @@ db.init_app(app)
 # Permite atualizar a estrutura do banco sem precisar recriá-lo
 migrate.init_app(app, db)
 
-from flask import jsonify
-from flask_migrate import current
-
-@app.route("/diagnostico-migracao")
-def diagnostico_migracao():
-    from flask import current_app
-    from sqlalchemy import text
-    from extensions import db
-
-    try:
-        resultado = db.session.execute(
-            text("SELECT version_num FROM alembic_version")
-        ).scalar()
-
-        return jsonify({
-            "status": "sucesso",
-            "migracao_atual": resultado
-        })
-
-    except Exception as erro:
-        current_app.logger.exception(
-            "ERRO AO CONSULTAR MIGRACAO"
-        )
-
-        print(
-            f"DETALHE DO ERRO: {type(erro).__name__}: {erro}",
-            flush=True
-        )
-
-        return jsonify({
-            "status": "erro",
-            "mensagem": "Não foi possível consultar a migração."
-        }), 500
-
 @app.route("/consultar-periodos")
 def consultar_periodos():
     try:

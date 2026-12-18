@@ -18,7 +18,7 @@ from servicos.validacao.tratador_erros import NenhumaOdpNovaError
 from servicos.entradas.armazenamento import pasta_arquivos
 # from servicos.producao.acrescentar_remessa import acrescentar_odps_por_remessa
 from servicos.etiquetas.gerador_pdf import criar_pdf, adicionar_etiqueta_pdf
-from servicos.persistencia.producao import (persistir_programacao, filtrar_odps_existentes)
+from servicos.persistencia.producao import (persistir_programacao, filtrar_odps_existentes, salvar_alterações)
 from servicos.acompanhamento.consultar import consultar_producao
 from servicos.producao.odp import gerar_excel_acompanhamento
 from servicos.entradas.armazenamento import salvar_arquivo
@@ -85,6 +85,14 @@ def converter_google_sheets(link, id_conversao, acrescentar = False):
         ordens = filtrar_odps_existentes(ordens, link)
 
         if not ordens:
+
+            print("NENHUMA ORDEM NOVA")
+            print("SALVANDO ASSOCIAÇÕES")
+
+            salvar_alterações() # Aqui, mesmo que não haja ordens novas as alterações serão salvas antes de dar o erro
+
+            print("ASSOCIAÇÕES SALVAS")
+            
             raise NenhumaOdpNovaError()
 
         print("OdP's Novas:")

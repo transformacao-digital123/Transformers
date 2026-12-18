@@ -133,9 +133,18 @@ def obter_ou_criar_odp(ordem, grupo,  link):
 
 def obter_ou_criar_associacao_odp(pedido, odp):
 
+    if odp is not None:
+        odp = str(odp).strip()
+
+    if pedido is not None:
+        pedido = str(pedido).strip()
+
 # Se a OdP estiver vazio não retorna nada, ou seja, não existe associação pra registrar
     if not odp:
         return None
+
+    if not pedido:
+        pedido =  None
 
 # Caso a OdP esteja preenchida aqui é feito a busca no banco de dados
     associacao = AssociacaoOdP.query.filter_by(odp = odp).first()
@@ -276,6 +285,19 @@ def validar_ordens(ordens):
 
             odps.add(chave_odp)
 
+def normalizar_identificador(valor):
+    if valor is None:
+        return None
+
+# Transforma Nº com vírgula em inteiro
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+
+# Transforma o valor em string
+    valor = str(valor).strip()
+
+    return valor or None
+
 def filtrar_odps_existentes(ordens, link_origem):
 
 # Essa função tem o intuito de fazer a filtragem das ocorrências no banco pra conferir se está repetido pra assim acrescentar novas ocorrências durante o processo
@@ -289,8 +311,8 @@ def filtrar_odps_existentes(ordens, link_origem):
         odp = ordem.get("odp")
 
 # Transforma em string e retira os espaços vazios, se eles não contiverem valor retornanão None
-        pedido = str(pedido).strip() if pedido is not None else None
-        odp = str(odp).strip() if odp is not None else None
+        pedido = normalizar_identificador(pedido)
+        odp = normalizar_identificador(odp)
 
 # Aqui retornará o 1º valor verdadeiro, se retornaram um valor falso como "" a chave receberá None, caso contrário, se estiver preenchido, retorna o valor correto
         pedido = pedido or None
@@ -307,6 +329,9 @@ def filtrar_odps_existentes(ordens, link_origem):
                 raise ValueError(f"A OdP {odp} já está associada ao pedido "
                                  f"{associacao.pedido}, mas foi informada com o pedido {pedido}")
 
+            if associacao and pedido and associacao.pedido is None:
+
+                obter_ou_criar_associacao_odp(pedido, odp)
 # Aqui caso haja valor no banco mas não tenha sido recebido o valor do pedido é posto em pedido o valor que está no banco e esse mesmo valor é posto no dicionário ordem
             if associacao and not pedido and associacao.pedido:
                 pedido = associacao.pedido
@@ -343,6 +368,9 @@ def filtrar_odps_existentes(ordens, link_origem):
                 if pedido and existente.pedido is None:
                     existente.pedido = pedido
 
+                    if odp:
+                        obter_ou_criar_associacao_odp(pedido, odp)
+
             else:
                 ordens_novas.append(ordem)
 
@@ -358,6 +386,13 @@ def filtrar_odps_existentes(ordens, link_origem):
 
     return ordens_novas
 
+def salvar_alterações():
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
 def persistir_programacao(ordens, link_origem):
 
     validar_ordens(ordens)
@@ -371,7 +406,7 @@ def persistir_programacao(ordens, link_origem):
         for chave, ordens_grupo in grupos.items():
 
             data = chave[0]
-            turno = chave[1]
+            turno = chave[1]    
             operador = chave[2]
             maquina = chave[3]
 
