@@ -161,14 +161,19 @@ def obter_ou_criar_associacao_odp(pedido, odp):
 # Se a OdP já estiver cadastrada
     else:
 
+        pedido_associado = normalizar_identificador(associacao.pedido)
+
 # Verifica se a OdP já pertence a outro pedido, em que verifica tanto se o pedido recebido quanto do banco estão preenchidos cvom algum valor e se ambos são diferentes, caso sim é emitido uma mensagem de erro
-        if pedido and associacao.pedido and associacao.pedido != pedido:
+        if pedido and pedido_associado and pedido_associado != pedido:
             raise ValueError(f"A OdP {odp} já está associada ao pedido "
-                             f"{associacao.pedido}, mas foi informada com o pedido {pedido}")
+                             f"{pedido_associado}, mas foi informada com o pedido {pedido}")
 
 # Caso sejam iguais, caso nenum deles esteja vazio é inserido o valor de pedido em associação
-        if pedido and associacao.pedido is None:
+        if pedido and not pedido_associado:
             associacao.pedido = pedido
+
+        elif pedido_associado != associacao.pedido:
+            associacao.pedido = pedido_associado
 
     return associacao
 
@@ -325,9 +330,19 @@ def filtrar_odps_existentes(ordens, link_origem):
             associacao = AssociacaoOdP.query.filter_by(odp = odp).first()
 
 # Aqui faz uma vwerificação se está tudo de acordo com os 3 primeiros parâmetros e também verifica se o valor recebido de pedido e o valor que está no banco são o mesmo, caso contrário essa mensagem de erro é emitida
-            if associacao and pedido and associacao.pedido and associacao.pedido != pedido:
-                raise ValueError(f"A OdP {odp} já está associada ao pedido "
+            if associacao:
+
+                pedido_associado = normalizar_identificador(associacao.pedido)
+                
+                if pedido and pedido_associado and pedido_associado != pedido:
+                    raise ValueError(f"A OdP {odp} já está associada ao pedido "
                                  f"{associacao.pedido}, mas foi informada com o pedido {pedido}")
+                
+                if pedido and not pedido_associado:
+                    associacao.pedido = pedido
+
+                elif pedido_associado != associacao.pedido:
+                    associacao.pedido = pedido_associado
 
             if associacao and pedido and associacao.pedido is None:
 
@@ -359,10 +374,15 @@ def filtrar_odps_existentes(ordens, link_origem):
 # Se existente não estiver vazia
             if existente is not None:
 
+                pedido_existente = normalizar_identificador(existente.pedido)
+
 # Se existente e pedido estão com algum valor e um é diferente do outro retorna um erro
-                if pedido and existente.pedido and existente.pedido != pedido:
+                if pedido and pedido_existente and pedido_existente != pedido:
                     raise ValueError(f"A OdP {odp} já está associada ao pedido "
                                     f"{existente.pedido}, mas foi informada com o pedido {pedido}")
+
+                if pedido and not pedido_existente:
+                    existente.pedido = pedido
 
 # Se o pedido recebido possui valor e o pedido do banco está vazio, o pedido do banco receberá o valor do pedido recebido
                 if pedido and existente.pedido is None:
